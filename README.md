@@ -9,3 +9,9 @@ A browser tool for designing UV-printed keycap artwork for Elektron Digitakt MK1
 - Everything runs in your browser; your designs stay on your computer.
 
 Not affiliated with or endorsed by Elektron. Elektron, Digitakt and Digitone are trademarks of Elektron Music Machines.
+
+## Icon credits
+
+- **Music Note** (`note-eighth-curl`) by Bohdan Burmich from [Noun Project](https://thenounproject.com/icon/258320/)
+- **Music Note** (`note-eighth`) by Parker Foote from [Noun Project](https://thenounproject.com/icon/55431/)
+- All other icons from [SVG Repo](https://www.svgrepo.com/), used under their respective free licences.
