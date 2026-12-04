@@ -36,6 +36,8 @@ header.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px
 .brand small { color: var(--muted); font: 12px var(--f-mono); }
 .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 2px; }
 .seg button { background: none; border: 0; padding: 5px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); white-space: nowrap; }
+.seg button:disabled { cursor: not-allowed; opacity: .6; }
+.soon { font: 600 9.5px/1 var(--f-mono, monospace); text-transform: uppercase; letter-spacing: .04em; color: var(--accent, #ff9e3d); border: 1px solid currentColor; border-radius: 999px; padding: 2px 5px; margin-left: 4px; vertical-align: 1px; }
 .seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
 .seg button:focus-visible, .btn:focus-visible, .chip:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; }
 
@@ -123,8 +125,8 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
     <select id="device" aria-label="Device" style="width:auto;padding:6px 8px"><optgroup label="Full layout"><option value="dt1">Digitakt MK1</option><option value="dt2">Digitakt II</option><option value="dn1">Digitone MK1</option><option value="dn2">Digitone II</option><option value="st">Syntakt</option></optgroup><optgroup label="Single keycaps"><option value="custom">Individual keycaps</option></optgroup></select>
     <div class="seg" role="group" aria-label="Plate">
       <button id="lay-dt-keys" data-layout="dt-keys">Keys plate</button>
-      <button id="lay-dt-full" data-layout="dt-full">Full plate</button>
-      <button id="lay-jig" data-layout="jig">UV jig (90)</button>
+      <button id="lay-dt-full" data-layout="dt-full" disabled title="Full plate: coming soon">Full plate <span class="soon">Coming soon</span></button>
+      <button id="lay-jig" data-layout="jig" hidden>UV jig (90)</button>
     </div>
     <div class="seg" role="group" aria-label="View">
       <button id="view-design" data-view="design">Printed</button>
@@ -134,7 +136,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
       <button class="btn small" id="undo" title="Undo (⌘Z)">Undo</button>
       <button class="btn small" id="redo" title="Redo (⇧⌘Z)">Redo</button>
     </div>
-    <button class="btn primary" id="quickDl">Download print PNG</button>
+    <button class="btn primary" id="quickDl" hidden>Download print PNG</button>
   </header>
 
   <div class="main">
@@ -300,7 +302,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
           <label class="check"><input type="checkbox" id="o-knock"><span>Leave text and icons unprinted<small>They stay transparent in the PNG, so the backlight shines through them.</small></span></label>
           <div class="field two" id="inkRow"><label for="o-ink">Text colour</label><input type="color" id="o-ink"></div>
         </div>
-        <div class="group">
+        <div class="group" hidden>
           <h3>Print file</h3>
           <div class="field"><label for="o-bleed">Bleed</label><input type="range" id="o-bleed" min="0" max="15" step="0.1"><output id="o-bleedv"></output></div>
           <p class="note" style="margin:0">Bleed extends the artwork past each cap's flat top. About 1 mm covers the chamfer; more prints past the cap edge. Where neighbouring bleeds overlap, each cap's own top keeps its own artwork, and text and icons are never covered.</p>
@@ -308,14 +310,14 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
             <select id="o-dpi"><option value="300">300 dpi</option><option value="600">600 dpi</option><option value="1200">1200 dpi (large)</option></select></div>
           <label class="check"><input type="checkbox" id="o-lines"><span>Add outlines and alignment guides<small>Plate and cap outlines, plate centre lines and a centre cross on every cap. For a paper test print. Turn off for the real print.</small></span></label>
         </div>
-        <div class="group dl">
+        <div class="group dl" hidden>
           <h3>Download</h3>
           <button class="btn primary" id="dlPrint"><span>Print artwork</span><small>PNG · transparent</small></button>
           <button class="btn" id="dlMask"><span>White-ink mask</span><small>PNG · black = ink</small></button>
           <button class="btn" id="dlGuides"><span>Alignment guides only</span><small>PNG · transparent</small></button>
           <button class="btn" id="dlPreview"><span>Backlit preview image</span><small>PNG</small></button>
         </div>
-        <div class="group dl">
+        <div class="group dl" hidden>
           <h3>Separate files</h3>
           <button class="btn" id="dlEach"><span>Each keycap as its own file</span><small id="dlEachSub">PNG per cap · ZIP</small></button>
           <label class="check"><input type="checkbox" id="o-eachSel"><span>Only the selected keycaps</span></label>
@@ -1198,17 +1200,17 @@ function fillSelect(el, opts, value) {
 }
 
 function syncUI() {
+  if (state.layout !== "dt-keys") state.layout = "dt-keys"; // full plate and UV jig are not offered for now
   const P = plateFor(state.layout);
   $("plateInfo").textContent = P.name;
   $("device").value = state.device || "dt1";
-  $("lay-dt-full").hidden = !DEV().full;
+  $("lay-dt-full").hidden = !!DEV().custom;
   const custom = !!DEV().custom;
   $("capsGroup").hidden = !custom; $("chipTrig").hidden = custom; $("chipSeq").hidden = !custom;
   $("lay-dt-keys").textContent = custom ? "Caps sheet" : "Keys plate";
-  $("quickDl").textContent = custom ? "Download cap PNGs" : "Download print PNG";
   if (custom) {
     const n = state.custom.length, by = k => state.custom.filter(c => c.kind === k).length;
-    $("capCount").textContent = n ? `${n} cap${n === 1 ? "" : "s"}: ${by("Sequencer")} Sequencer, ${by("Medium") + by("Tall")} Medium, ${by("Small")} Small. Print them one file per cap (Export tab), or all at once on the UV jig.`
+    $("capCount").textContent = n ? `${n} cap${n === 1 ? "" : "s"}: ${by("Sequencer")} Sequencer, ${by("Medium") + by("Tall")} Medium, ${by("Small")} Small.`
       : "No caps yet. Add one above.";
   }
   $("o-eachSel").checked = !!state.out.eachSel; $("o-eachMask").checked = !!state.out.eachMask;
