@@ -120,7 +120,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 <div class="app">
   <header class="bar">
     <div class="brand"><h1>Keycap Designer</h1><small id="plateInfo">Digitakt MK1 · keys plate · 215 × 105.9 mm</small></div>
-    <select id="device" aria-label="Device" style="width:auto;padding:6px 8px"><optgroup label="Full layout"><option value="dt1">Digitakt MK1</option><option value="dt2">Digitakt II</option><option value="dn1">Digitone MK1</option><option value="dn2">Digitone II</option></optgroup><optgroup label="Single keycaps"><option value="custom">Individual keycaps</option></optgroup></select>
+    <select id="device" aria-label="Device" style="width:auto;padding:6px 8px"><optgroup label="Full layout"><option value="dt1">Digitakt MK1</option><option value="dt2">Digitakt II</option><option value="dn1">Digitone MK1</option><option value="dn2">Digitone II</option><option value="st">Syntakt</option></optgroup><optgroup label="Single keycaps"><option value="custom">Individual keycaps</option></optgroup></select>
     <div class="seg" role="group" aria-label="Plate">
       <button id="lay-dt-keys" data-layout="dt-keys">Keys plate</button>
       <button id="lay-dt-full" data-layout="dt-full">Full plate</button>
@@ -372,6 +372,8 @@ function customSheet() {
   const W = Math.max(90, Math.round((right + M) * 10) / 10), H = Math.max(40, Math.round((y + rowH + M) * 10) / 10);
   return { W, H, keys: keys.map(([k, id, kx, ky]) => [k, id, +kx.toFixed(3), +(H - ky).toFixed(3)]) };
 }
+// Syntakt: same chassis and key layout as the Digitakt MK1 (same plates); its SRC page key is SYN
+DEVICES.st = { name: "Syntakt", slug: "syntakt", W: 215, H: 105.9, full: true, keys: DT_KEYS.map(([k, id, x, y]) => [k, id === "SRC" ? "SYN" : id, x, y]) };
 const DEV = () => DEVICES[state.device] || DEVICES.dt1;
 // "across all keys" artwork region = the keys plate of the current device
 const SPAN = { get W() { return DEV().W; }, get H() { return DEV().H; } };
