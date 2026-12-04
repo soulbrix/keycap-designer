@@ -374,8 +374,9 @@ function customSheet() {
   const W = Math.max(90, Math.round((right + M) * 10) / 10), H = Math.max(40, Math.round((y + rowH + M) * 10) / 10);
   return { W, H, keys: keys.map(([k, id, kx, ky]) => [k, id, +kx.toFixed(3), +(H - ky).toFixed(3)]) };
 }
-// Syntakt: same chassis and key layout as the Digitakt MK1 (same plates); its SRC page key is SYN
-DEVICES.st = { name: "Syntakt", slug: "syntakt", W: 215, H: 105.9, full: true, keys: DT_KEYS.map(([k, id, x, y]) => [k, id === "SRC" ? "SYN" : id, x, y]) };
+// Syntakt: same chassis and key layout as the Digitakt MK1 (same plates); SRC is SYN and Direct is FX there
+const ST_RENAME = { SRC: "SYN", Direct: "FX" };
+DEVICES.st = { name: "Syntakt", slug: "syntakt", W: 215, H: 105.9, full: true, keys: DT_KEYS.map(([k, id, x, y]) => [k, ST_RENAME[id] || id, x, y]) };
 const DEV = () => DEVICES[state.device] || DEVICES.dt1;
 // "across all keys" artwork region = the keys plate of the current device
 const SPAN = { get W() { return DEV().W; }, get H() { return DEV().H; } };
@@ -477,7 +478,7 @@ const DT_DEFAULT = {
 };
 const DT_ICON = { Record: "record-dot", Play: "play-wedge", Stop: "stop-square", Copy: "record-dot", Clear: "play-wedge", Paste: "stop-square",
   Up: "triangle-up", Down: "triangle-down", Left: "triangle-left", Right: "triangle-right",
-  "Save Proj": "cog", "Tap Tempo": "metronome", "Imp/Exp": "dots-square", Unison: "lips", "KB Setup": "piano-keyboard",
+  "Save Proj": "cog", "Tap Tempo": "metronome", "Imp/Exp": "dots-square", Direct: "waveform", Unison: "lips", "KB Setup": "piano-keyboard",
   Perform: "song-list", Samples: "waveform", "Add Notes": "notes-double", Arp: "notes-double", "Note Edit": "note-eighth",
   "Transpose +": "plus", "Transpose -": "minus" };
 function defaultKey(id) {
