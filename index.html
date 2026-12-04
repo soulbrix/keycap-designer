@@ -290,6 +290,13 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
           <div class="field"><label for="t-stroke">Thicken</label><input type="range" id="t-stroke" min="0" max="0.3" step="0.01"><output id="o-tstroke"></output></div>
         </div>
         <div class="group">
+          <h3>Trig key outline</h3>
+          <div class="seg" role="group" id="outlineSeg"><button data-ol="none">None</button><button data-ol="beat">1, 5, 9, 13</button><button data-ol="all">All trig keys</button></div>
+          <div class="field"><label for="ol-w">Line width</label><input type="range" id="ol-w" min="0.2" max="1.2" step="0.05"><output id="o-olw"></output></div>
+          <div class="field"><label for="ol-in">Distance from edge</label><input type="range" id="ol-in" min="0" max="2.5" step="0.05"><output id="o-olin"></output></div>
+          <p class="note" style="margin:0">Draws a line around the edge of the Sequencer caps, like the beat keys on the real device. It uses the same ink as the text.</p>
+        </div>
+        <div class="group">
           <h3>Preview text</h3>
           <canvas id="fontSample" width="680" height="120" style="width:100%;background:var(--panel-2);border-radius:6px"></canvas>
         </div>
@@ -499,6 +506,7 @@ const FONTS = ["Inter", "Space Grotesk", "IBM Plex Mono", "JetBrains Mono", "Rob
 function freshState() {
   return {
     v: 2, device: "dt1", keysBy: {}, custom: [{ id: "Cap 1", kind: "Sequencer" }], customN: 1, layout: "dt-keys", view: "design", glow: "#ff9e3d", outlines: true, bleedArt: true, guides: true, grid: false, tab: "key",
+    trigOutline: { keys: "none", w: 0.4, inset: 0.6 },
     font: { family: "Inter", weight: 700, upper: false, scale: 100, ls: 0.02, lh: 1.1, stroke: 0 },
     art: { source: "pattern", mode: "span", zoom: 100, ox: 0, oy: 0, bg: "#14161b",
            pattern: { type: "gradient", a: "#1c2a4f", b: "#7b2d5b", scale: 6, angle: 25 } },
@@ -762,12 +770,17 @@ function renderKeyBg(k, s, bleed, region) {
 }
 // Text and icons with ctx's origin at the cap centre: knocked out (transparent) or inked
 function paintContent(ctx, k, s, knock, bounds) {
-  const items = itemsOf(k.id);
-  if (!items.length) return;
+  const items = itemsOf(k.id), O = state.trigOutline, m = /^Trig (\d+)$/.exec(k.id);
+  const outline = O && m && (k.cap || k.kind) === "Sequencer" && (O.keys === "all" || (O.keys === "beat" && m[1] % 4 === 1));
+  if (!items.length && !outline) return;
   ctx.save();
   ctx.globalCompositeOperation = knock ? "destination-out" : "source-over";
   const ink = knock ? "#000" : state.out.ink;
   ctx.fillStyle = ink; ctx.strokeStyle = ink;
+  if (outline) { // a rounded line just inside the print area
+    const [, , , tw, th, tr] = CAPS.Sequencer, d = O.inset + O.w / 2;
+    ctx.save(); ctx.lineWidth = O.w * s; rr(ctx, (-tw / 2 + d) * s, (-th / 2 + d) * s, (tw - 2 * d) * s, (th - 2 * d) * s, Math.max(0, tr - d) * s); ctx.stroke(); ctx.restore();
+  }
   ctx.rotate((ks(k.id).rot + (k.turn || 0)) * Math.PI / 180);
   drawItems(ctx, k.cap || k.kind, items, s, ink, bounds);
   ctx.restore();
@@ -1132,6 +1145,9 @@ $("p-type").onchange = e => { state.art.pattern.type = e.target.value; commit();
 $("a-source").onchange = e => { state.art.source = e.target.value; commit(); };
 $("k-art").onchange = e => setKeys({ art: e.target.value });
 $("t-font").onchange = e => { state.font.family = e.target.value; loadFont().then(schedule); commit(); };
+syncers.push(bindRange("ol-w", "o-olw", () => state.trigOutline.w, v => state.trigOutline.w = v, v => v.toFixed(2) + " mm"));
+syncers.push(bindRange("ol-in", "o-olin", () => state.trigOutline.inset, v => state.trigOutline.inset = v, v => v.toFixed(2) + " mm"));
+segBind("outlineSeg", "ol", v => { state.trigOutline.keys = v; commit(); });
 $("t-upper").onchange = e => { state.font.upper = e.target.checked; commit(); };
 $("o-knock").onchange = e => { state.out.knock = e.target.checked; commit(); };
 $("o-lines").onchange = e => { state.out.lines = e.target.checked; commit(); };
@@ -1269,6 +1285,7 @@ function syncUI() {
   // type
   fillSelect($("t-font"), [...FONTS.map(f => [f, f]), ...assets.fonts.map(f => [f.id, f.name + " (uploaded)"])], state.font.family);
   pressed("#weightSeg", "w", state.font.weight);
+  pressed("#outlineSeg", "ol", state.trigOutline.keys);
   $("t-upper").checked = state.font.upper;
 
   // export
@@ -1429,7 +1446,7 @@ function saveLocal() {
 }
 async function loadProject(data) {
   state = Object.assign(freshState(), data.state || {});
-  state.font = Object.assign(freshState().font, state.font); state.art = Object.assign(freshState().art, state.art);
+  state.font = Object.assign(freshState().font, state.font); state.trigOutline = Object.assign(freshState().trigOutline, state.trigOutline); state.art = Object.assign(freshState().art, state.art);
   state.art.pattern = Object.assign(freshState().art.pattern, state.art.pattern); state.out = Object.assign(freshState().out, state.out);
   // Bleed, resolution and outline controls are hidden for now, so saved projects use the defaults
   Object.assign(state.out, { bleed: 1.6, dpi: 600, lines: false });
