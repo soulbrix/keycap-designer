@@ -1,0 +1,1543 @@
+<title>Keycap Designer for Elektron devices</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Audiowide&family=Barlow+Condensed:wght@400;700&family=Bebas+Neue&family=Chakra+Petch:wght@400;700&family=IBM+Plex+Mono:wght@400;700&family=IBM+Plex+Sans:wght@400;500;600&family=Inter:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Major+Mono+Display&family=Michroma&family=Orbitron:wght@400;700&family=Oswald:wght@400;700&family=Press+Start+2P&family=Roboto+Condensed:wght@400;700&family=Rubik:wght@400;700&family=Share+Tech+Mono&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;700&family=Syncopate:wght@400;700&family=VT323&display=swap">
+<style>
+/* Layout: a hardware "bench" — big live plate preview on the left, a tabbed control rack on the right.
+   Deliberately single-theme (dark), like the instrument it designs for. */
+:root {
+  color-scheme: dark;
+  --bg: #121315;
+  --panel: #1a1b1e;
+  --panel-2: #222327;
+  --line: #2f3035;
+  --fg: #e8e6e1;
+  --muted: #9a9890;
+  --accent: #ff9e3d;          /* backlight amber */
+  --accent-ink: #1a1208;
+  --sel: #5cc8ff;
+  --danger: #ff6b6b;
+  --f-ui: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --f-display: "Michroma", "IBM Plex Sans", sans-serif;
+  --r: 8px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 14px/1.45 var(--f-ui); margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.app { display: flex; flex-direction: column; min-height: 100%; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 12px 24px; gap: 12px; }
+
+header.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; min-width: 0; }
+.brand h1 { font: 15px/1.2 var(--f-display); letter-spacing: .08em; text-transform: uppercase; margin: 0; }
+.brand small { color: var(--muted); font: 12px var(--f-mono); }
+.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 2px; }
+.seg button { background: none; border: 0; padding: 5px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--panel-2); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
+.seg button:focus-visible, .btn:focus-visible, .chip:focus-visible, .icon-btn:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+@media (max-width: 960px) { .main { grid-template-columns: minmax(0, 1fr); } }
+
+.stage { position: relative; background: radial-gradient(120% 100% at 50% 0%, #1d1e22 0%, #0d0e10 70%); border: 1px solid var(--line); border-radius: 12px; padding: 14px; min-width: 0; }
+.stage canvas { display: block; width: 100%; height: auto; cursor: pointer; touch-action: manipulation; }
+.stage-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-top: 10px; color: var(--muted); font: 12px var(--f-mono); }
+.stage-foot .hint { min-width: 0; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+
+.rack { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
+@media (max-width: 960px) { .rack { position: static; max-height: none; } }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.tabs button { background: none; border: 0; padding: 11px 4px 10px; cursor: pointer; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.pane { padding: 14px 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.group > h3 { margin: 0; font: 600 11px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row > label { color: var(--muted); font-size: 13px; }
+.field { display: grid; grid-template-columns: 110px minmax(0, 1fr) 54px; gap: 8px; align-items: center; }
+.field label { color: var(--muted); font-size: 13px; }
+.field output { font: 12px var(--f-mono); color: var(--fg); text-align: right; font-variant-numeric: tabular-nums; }
+.field.two { grid-template-columns: 110px minmax(0, 1fr); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+input[type=text], textarea, select { width: 100%; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; min-width: 0; }
+textarea { resize: vertical; min-height: 54px; font-family: var(--f-mono); }
+input[type=color] { width: 40px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); cursor: pointer; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+.check { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
+.check span { color: var(--fg); }
+.check small { display: block; color: var(--muted); font-size: 12px; }
+
+.btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: #45464d; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn.small { padding: 4px 9px; font-size: 12.5px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.file-btn { position: relative; overflow: hidden; display: inline-flex; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+.chip { background: none; border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.chip:hover { color: var(--fg); }
+.sel-title { font: 600 16px/1.2 var(--f-ui); }
+.sel-sub { color: var(--muted); font: 12px var(--f-mono); }
+
+.icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 6px; }
+.icon-btn { aspect-ratio: 1; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; display: grid; place-items: center; padding: 6px; }
+.icon-btn img { width: 100%; height: 100%; filter: invert(.9); object-fit: contain; }
+.icon-btn[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+
+.layers { display: flex; flex-direction: column; gap: 4px; }
+.layer { display: flex; align-items: center; gap: 4px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 1px 3px 1px 1px; }
+.layer[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.layer .pick { flex: 1; display: flex; gap: 8px; align-items: center; background: none; border: 0; padding: 5px 6px; cursor: pointer; text-align: left; min-width: 0; }
+.layer .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.layer .glyph { flex: none; width: 20px; height: 20px; display: grid; place-items: center; font: 600 12px var(--f-mono); color: var(--muted); }
+.layer .glyph img { width: 16px; height: 16px; filter: invert(.9); }
+.layer .del { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; width: 28px; height: 28px; border-radius: 5px; }
+.layer .del:hover { color: var(--danger); }
+.stage canvas.move { cursor: move; }
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.thumb { position: relative; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; aspect-ratio: 1; background: var(--panel-2); cursor: pointer; padding: 0; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumb[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.thumb .x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; background: rgba(0,0,0,.7); border: 0; color: #fff; font-size: 13px; line-height: 20px; cursor: pointer; padding: 0; }
+.empty { color: var(--muted); font-size: 13px; border: 1px dashed var(--line); border-radius: 8px; padding: 12px; }
+.note { color: var(--muted); font-size: 12.5px; }
+.note b { color: var(--fg); font-weight: 500; }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); transform: translateX(-50%); background: #2a2b30; border: 1px solid var(--line); padding: 9px 14px; border-radius: 8px; box-shadow: 0 8px 30px rgba(0,0,0,.5); z-index: 20; max-width: calc(100% - 32px); }
+.toast.err { border-color: var(--danger); }
+.dl { display: flex; flex-direction: column; gap: 8px; }
+.dl .btn { text-align: left; display: flex; justify-content: space-between; gap: 10px; }
+.dl .btn small { color: inherit; opacity: .7; font: 11.5px var(--f-mono); }
+@media (prefers-reduced-motion: no-preference) { .btn, .chip, .seg button { transition: background .15s, border-color .15s, color .15s; } }
+</style>
+
+<div class="app">
+  <header class="bar">
+    <div class="brand"><h1>Keycap Designer</h1><small id="plateInfo">Digitakt MK1 · keys plate · 215 × 105.9 mm</small></div>
+    <select id="device" aria-label="Device" style="width:auto;padding:6px 8px"><optgroup label="Full layout"><option value="dt1">Digitakt MK1</option><option value="dt2">Digitakt II</option><option value="dn1">Digitone MK1</option><option value="dn2">Digitone II</option></optgroup><optgroup label="Single keycaps"><option value="custom">Individual keycaps</option></optgroup></select>
+    <div class="seg" role="group" aria-label="Plate">
+      <button id="lay-dt-keys" data-layout="dt-keys">Keys plate</button>
+      <button id="lay-dt-full" data-layout="dt-full">Full plate</button>
+      <button id="lay-jig" data-layout="jig">UV jig (90)</button>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button id="view-design" data-view="design">Printed</button>
+      <button id="view-lit" data-view="lit">Backlit</button>
+    </div>
+    <div class="row" style="gap:6px">
+      <button class="btn small" id="undo" title="Undo (⌘Z)">Undo</button>
+      <button class="btn small" id="redo" title="Redo (⇧⌘Z)">Redo</button>
+    </div>
+    <button class="btn primary" id="quickDl">Download print PNG</button>
+  </header>
+
+  <div class="main">
+    <section class="stage" aria-label="Plate preview">
+      <canvas id="preview" width="1200" height="600"></canvas>
+      <div class="stage-foot">
+        <span class="hint" id="hint">Click a key to edit it. Shift- or ⌘-click to select several. Drag text or icons to move them.</span>
+        <span class="legend">
+          <label class="check" style="align-items:center"><input type="checkbox" id="showOutlines"><span style="color:var(--muted)">Print area + bleed</span></label>
+          <label class="check" style="align-items:center" title="Shows the artwork that prints past each cap's flat top, at the current Bleed setting (Export tab)"><input type="checkbox" id="showBleed"><span style="color:var(--muted)">Bleed artwork</span></label>
+          <label class="check" style="align-items:center"><input type="checkbox" id="showGuides"><span style="color:var(--muted)">Centre guides</span></label>
+          <label class="check" style="align-items:center"><input type="checkbox" id="showGrid"><span style="color:var(--muted)">5 mm grid</span></label>
+          <label class="row" style="gap:6px" id="glowWrap"><span>Light</span><input type="color" id="glow" value="#ff9e3d"></label>
+        </span>
+      </div>
+    </section>
+
+    <aside class="rack">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-key" aria-controls="pane-key">Keys</button>
+        <button role="tab" id="tab-art" aria-controls="pane-art">Artwork</button>
+        <button role="tab" id="tab-type" aria-controls="pane-type">Type</button>
+        <button role="tab" id="tab-out" aria-controls="pane-out">Export</button>
+      </div>
+
+      <!-- KEYS -->
+      <div class="pane" role="tabpanel" id="pane-key">
+        <div class="group" id="capsGroup" hidden>
+          <h3>Your keycaps</h3>
+          <div class="row" style="gap:6px;flex-wrap:wrap">
+            <button class="btn small" data-addcap="Sequencer">+ Sequencer</button>
+            <button class="btn small" data-addcap="Medium">+ Medium</button>
+            <button class="btn small" data-addcap="Tall" title="A Medium cap standing upright, like the Digitone trig keys">+ Medium upright</button>
+            <button class="btn small" data-addcap="Small">+ Small</button>
+          </div>
+          <div class="row" style="gap:6px">
+            <button class="btn small" id="dupCap">Duplicate selected</button>
+            <button class="btn small" id="delCap">Remove selected</button>
+          </div>
+          <p class="note" style="margin:0" id="capCount"></p>
+        </div>
+        <div class="group">
+          <div class="sel-title" id="selTitle">Trig 1</div>
+          <div class="sel-sub" id="selSub">Sequencer cap · print area 14.67 × 14.67 mm</div>
+          <div class="row" style="gap:6px">
+            <button class="chip" data-selset="all">All</button>
+            <button class="chip" data-selset="trig" id="chipTrig">Trig keys</button><button class="chip" data-selset="Sequencer" id="chipSeq" hidden>Sequencer</button>
+            <button class="chip" data-selset="Medium">Medium</button>
+            <button class="chip" data-selset="Small">Small</button>
+            <button class="chip" data-selset="none">None</button>
+          </div>
+        </div>
+        <div id="keyEditor" class="pane" style="padding:0;overflow:visible">
+          <div class="group">
+            <div class="row" style="justify-content:space-between"><h3 style="margin:0">Layers</h3>
+              <div class="row" style="gap:6px"><button class="btn small" id="addText">+ Text</button><button class="btn small" id="addIcon">+ Icon</button></div>
+            </div>
+            <div class="layers" id="layerList"></div>
+            <p class="note" style="margin:0" id="layerNote">Drag a layer on the preview to move it. Arrow keys nudge 0.1 mm (Shift: 1 mm). It snaps to the centre lines; hold Alt to place it freely.</p>
+          </div>
+          <div class="group" id="layerEditor">
+            <h3 id="layerTitle">Text layer</h3>
+            <div class="group" id="textGroup">
+              <textarea id="k-text" rows="2" spellcheck="false" placeholder="Text (Enter for a new line)"></textarea>
+              <div class="field two"><label>Weight</label>
+                <div class="seg" role="group" aria-label="Layer weight" id="lwSeg"><button data-lw="0">Font setting</button><button data-lw="400">Regular</button><button data-lw="700">Bold</button></div>
+              </div>
+            </div>
+            <div class="group" id="iconGroup">
+              <div class="icon-grid" id="iconGrid"></div>
+              <div class="row">
+                <span class="btn small file-btn">Upload SVG/PNG icon<input type="file" id="iconUpload" accept=".svg,image/svg+xml,image/png" multiple></span>
+              </div>
+            </div>
+            <div class="field"><label for="l-size">Size</label><input type="range" id="l-size" min="20" max="300" step="1"><output id="o-lsize"></output></div>
+            <div class="field"><label for="l-x">Left / right</label><input type="range" id="l-x" min="-15" max="15" step="0.05"><output id="o-lx"></output></div>
+            <div class="field"><label for="l-y">Down / up</label><input type="range" id="l-y" min="-15" max="15" step="0.05"><output id="o-ly"></output></div>
+            <div class="field"><label for="l-rot">Rotate</label><input type="range" id="l-rot" min="-180" max="180" step="1"><output id="o-lrot"></output></div>
+            <div class="row" style="gap:6px">
+              <button class="btn small" id="centreX">Centre ↔</button><button class="btn small" id="centreY">Centre ↕</button><button class="btn small" id="dupLayer">Duplicate</button>
+            </div>
+          </div>
+          <div class="group">
+            <h3>Whole key</h3>
+            <div class="field"><label for="k-rot">Rotate</label><input type="range" id="k-rot" min="0" max="270" step="90"><output id="o-rot"></output></div>
+          </div>
+          <div class="group">
+            <h3>Artwork on this key</h3>
+            <div class="field two"><label for="k-art">Design</label><select id="k-art"></select></div>
+            <div class="field two" id="k-colorRow"><label for="k-color">Colour</label><input type="color" id="k-color"></div>
+          </div>
+          <div class="row">
+            <button class="btn small" id="resetKeys">Reset to default</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ARTWORK -->
+      <div class="pane" role="tabpanel" id="pane-art" hidden>
+        <div class="group">
+          <h3>Your images</h3>
+          <div class="thumbs" id="thumbs"></div>
+          <div class="row">
+            <span class="btn small file-btn">Upload images<input type="file" id="imgUpload" accept="image/*" multiple></span>
+            <span class="note">PNG, JPG, WebP, SVG. Click one to use it.</span>
+          </div>
+        </div>
+        <div class="group">
+          <h3>Design source</h3>
+          <div class="field two"><label for="a-source">Use</label><select id="a-source"></select></div>
+          <div class="field two"><label>Placement</label>
+            <div class="seg" role="group" id="modeSeg">
+              <button data-mode="span">Across all keys</button><button data-mode="each">Fill each key</button>
+            </div>
+          </div>
+          <p class="note" style="margin:0"><b>Across all keys</b> lays one picture over the whole keyboard, so each cap shows its own slice of it. On the UV jig each cap keeps the slice from its place on the device.</p>
+          <div class="field"><label for="a-zoom">Zoom</label><input type="range" id="a-zoom" min="100" max="400" step="5"><output id="o-zoom"></output></div>
+          <div class="field"><label for="a-ox">Shift left/right</label><input type="range" id="a-ox" min="-50" max="50" step="1"><output id="o-ox"></output></div>
+          <div class="field"><label for="a-oy">Shift up/down</label><input type="range" id="a-oy" min="-50" max="50" step="1"><output id="o-oy2"></output></div>
+          <div class="field two"><label for="a-bg">Background</label><input type="color" id="a-bg"></div>
+        </div>
+        <div class="group" id="patternGroup">
+          <h3>Pattern</h3>
+          <div class="field two"><label for="p-type">Style</label>
+            <select id="p-type">
+              <option value="gradient">Gradient</option><option value="stripes">Stripes</option><option value="dots">Dots</option>
+              <option value="grid">Grid</option><option value="checker">Checker</option><option value="pixels">Pixel noise</option><option value="solid">Solid colour</option>
+            </select></div>
+          <div class="field two"><label>Colours</label><div class="row"><input type="color" id="p-a"><input type="color" id="p-b"><button class="btn small" id="p-swap">Swap</button></div></div>
+          <div class="field"><label for="p-scale">Scale</label><input type="range" id="p-scale" min="1" max="30" step="0.5"><output id="o-pscale"></output></div>
+          <div class="field"><label for="p-angle">Angle</label><input type="range" id="p-angle" min="0" max="180" step="5"><output id="o-pangle"></output></div>
+        </div>
+      </div>
+
+      <!-- TYPE -->
+      <div class="pane" role="tabpanel" id="pane-type" hidden>
+        <div class="group">
+          <h3>Font</h3>
+          <select id="t-font"></select>
+          <div class="row">
+            <span class="btn small file-btn">Upload font<input type="file" id="fontUpload" accept=".ttf,.otf,.woff,.woff2"></span>
+            <span class="note">TTF, OTF, WOFF or WOFF2</span>
+          </div>
+          <div class="field two"><label>Weight</label>
+            <div class="seg" role="group" id="weightSeg"><button data-w="400">Regular</button><button data-w="700">Bold</button></div>
+          </div>
+          <label class="check"><input type="checkbox" id="t-upper"><span>ALL CAPS</span></label>
+          <div class="field"><label for="t-scale">Text size</label><input type="range" id="t-scale" min="50" max="200" step="5"><output id="o-tscale"></output></div>
+          <div class="field"><label for="t-ls">Letter spacing</label><input type="range" id="t-ls" min="-0.1" max="0.5" step="0.01"><output id="o-tls"></output></div>
+          <div class="field"><label for="t-lh">Line spacing</label><input type="range" id="t-lh" min="0.8" max="1.8" step="0.05"><output id="o-tlh"></output></div>
+          <div class="field"><label for="t-stroke">Thicken</label><input type="range" id="t-stroke" min="0" max="0.3" step="0.01"><output id="o-tstroke"></output></div>
+        </div>
+        <div class="group">
+          <h3>Preview text</h3>
+          <canvas id="fontSample" width="680" height="120" style="width:100%;background:var(--panel-2);border-radius:6px"></canvas>
+        </div>
+      </div>
+
+      <!-- EXPORT -->
+      <div class="pane" role="tabpanel" id="pane-out" hidden>
+        <div class="group">
+          <h3>Light</h3>
+          <label class="check"><input type="checkbox" id="o-knock"><span>Leave text and icons unprinted<small>They stay transparent in the PNG, so the backlight shines through them.</small></span></label>
+          <div class="field two" id="inkRow"><label for="o-ink">Text colour</label><input type="color" id="o-ink"></div>
+        </div>
+        <div class="group">
+          <h3>Print file</h3>
+          <div class="field"><label for="o-bleed">Bleed</label><input type="range" id="o-bleed" min="0" max="15" step="0.1"><output id="o-bleedv"></output></div>
+          <p class="note" style="margin:0">Bleed extends the artwork past each cap's flat top. About 1 mm covers the chamfer; more prints past the cap edge. Where neighbouring bleeds overlap, each cap's own top keeps its own artwork, and text and icons are never covered.</p>
+          <div class="field two"><label for="o-dpi">Resolution</label>
+            <select id="o-dpi"><option value="300">300 dpi</option><option value="600">600 dpi</option><option value="1200">1200 dpi (large)</option></select></div>
+          <label class="check"><input type="checkbox" id="o-lines"><span>Add outlines and alignment guides<small>Plate and cap outlines, plate centre lines and a centre cross on every cap. For a paper test print. Turn off for the real print.</small></span></label>
+        </div>
+        <div class="group dl">
+          <h3>Download</h3>
+          <button class="btn primary" id="dlPrint"><span>Print artwork</span><small>PNG · transparent</small></button>
+          <button class="btn" id="dlMask"><span>White-ink mask</span><small>PNG · black = ink</small></button>
+          <button class="btn" id="dlGuides"><span>Alignment guides only</span><small>PNG · transparent</small></button>
+          <button class="btn" id="dlPreview"><span>Backlit preview image</span><small>PNG</small></button>
+        </div>
+        <div class="group dl">
+          <h3>Separate files</h3>
+          <button class="btn" id="dlEach"><span>Each keycap as its own file</span><small id="dlEachSub">PNG per cap · ZIP</small></button>
+          <label class="check"><input type="checkbox" id="o-eachSel"><span>Only the selected keycaps</span></label>
+          <label class="check"><input type="checkbox" id="o-eachMask"><span>Add a white-ink mask for each cap<small>A second PNG per cap, black where the white ink goes.</small></span></label>
+          <p class="note" style="margin:0">Each PNG covers one cap's flat top plus the bleed, at the chosen resolution. The image centre is the cap centre, so centre it on the cap in your printer software. Several files come as one ZIP; a single cap downloads as a plain PNG.</p>
+          <p class="note" style="margin:0">Every PNG is the plate's exact size, so its top-left corner lines up with the plate's top-left corner, the same as the Photoshop overlay. The guides PNG has the plate and cap outlines, the plate's centre lines and a centre cross on every cap, to load as a separate layer in your printer software or Photoshop.</p>
+        </div>
+        <div class="group">
+          <h3>Project</h3>
+          <div class="row">
+            <button class="btn small" id="saveProj">Save project (.json)</button>
+            <span class="btn small file-btn">Open project<input type="file" id="openProj" accept=".json,application/json"></span>
+          </div>
+          <p class="note" style="margin:0" id="storeNote">Your work is kept in this browser automatically. Save a project file to keep a copy, including uploaded images and fonts.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// Geometry from the Blender build scripts (mm, origin bottom-left of the plate)
+// ---------------------------------------------------------------------------
+const CAPS = { // body W, body H, body R, top W, top H, top R
+  Sequencer: [16.67, 16.67, 3.0, 14.67, 14.67, 2.0],
+  Medium: [16.675, 10.325, 2.5, 14.675, 8.325, 1.5],
+  Small: [10.325, 10.325, 3.0, 8.325, 8.325, 2.0],
+  Tall: [10.325, 16.675, 2.5, 8.325, 14.675, 1.5], // Medium cap turned 90° (Digitone trig keys)
+};
+const BODY_CLEAR = 0.3, LEAD_IN = 0.6, CORNER_R = 4.0;
+const DT_KEYS = [["Sequencer","Trig 1",47.514,39.478],["Sequencer","Trig 2",68.675,39.478],["Sequencer","Trig 3",89.764,39.478],["Sequencer","Trig 4",110.961,39.478],["Sequencer","Trig 5",132.013,39.478],["Sequencer","Trig 6",153.21,39.478],["Sequencer","Trig 7",174.335,39.478],["Sequencer","Trig 8",195.388,39.478],["Sequencer","Trig 9",47.514,16.897],["Sequencer","Trig 10",68.711,16.897],["Sequencer","Trig 11",89.764,16.897],["Sequencer","Trig 12",110.961,16.897],["Sequencer","Trig 13",132.013,16.897],["Sequencer","Trig 14",153.21,16.897],["Sequencer","Trig 15",174.335,16.897],["Sequencer","Trig 16",195.388,16.897],["Medium","FUNC",19.396,85.26],["Medium","TRK",19.288,69.182],["Medium","PTN",19.324,39.478],["Medium","BANK",19.396,16.839],["Medium","Record",47.514,69.182],["Medium","Play",68.639,69.182],["Medium","Stop",89.764,69.182],["Medium","PAGE",195.424,61.107],["Small","Imp/Exp",44.486,85.332],["Small","Save Proj",60.636,85.332],["Small","Direct",76.714,85.332],["Small","Tap Tempo",92.864,85.332],["Small","TRIG",121.92,95.859],["Small","SRC",141.098,95.859],["Small","FLTR",160.276,95.859],["Small","AMP",179.31,95.859],["Small","LFO",198.416,95.859],["Small","YES",121.992,77.257],["Small","Up",154.22,77.257],["Small","NO",121.956,61.107],["Small","Left",138.106,61.107],["Small","Down",154.22,61.143],["Small","Right",170.37,61.107]];
+const DEVICES = {
+  dt1: { name: "Digitakt MK1", slug: "digitakt", W: 215, H: 105.9, full: true, keys: DT_KEYS },
+  dt2: { name: "Digitakt II", slug: "digitakt2", W: 215.0, H: 106.1, keys: [["Sequencer","Trig 1",47.073,40.99],["Sequencer","Trig 9",47.073,18.512],["Sequencer","Trig 2",68.229,40.99],["Sequencer","Trig 10",68.229,18.512],["Sequencer","Trig 3",89.385,40.99],["Sequencer","Trig 11",89.385,18.512],["Sequencer","Trig 4",110.541,40.99],["Sequencer","Trig 12",110.541,18.512],["Sequencer","Trig 5",131.697,40.99],["Sequencer","Trig 13",131.697,18.512],["Sequencer","Trig 6",152.854,40.99],["Sequencer","Trig 14",152.854,18.512],["Sequencer","Trig 7",174.01,40.99],["Sequencer","Trig 15",174.01,18.512],["Sequencer","Trig 8",195.166,40.99],["Sequencer","Trig 16",195.166,18.512],["Medium","FUNC",19.966,85.683],["Small","KB Setup",19.966,69.948],["Medium","TRK",19.966,51.833],["Medium","PTN",19.966,34.643],["Medium","SONG",19.966,17.851],["Small","Perform",43.569,85.815],["Small","Save Proj",59.877,85.815],["Small","Samples",76.186,85.815],["Small","Tap Tempo",92.495,85.815],["Medium","Copy",47.073,69.948],["Medium","Clear",68.229,69.948],["Medium","Paste",89.385,69.948],["Small","TRIG",118.144,96.393],["Small","SRC",134.13,96.393],["Small","FLTR",150.117,96.393],["Small","AMP",166.103,96.393],["Small","FX",182.089,96.393],["Small","MOD",198.075,96.393],["Small","YES",118.144,77.881],["Small","Up",150.117,77.881],["Small","NO",118.144,62.014],["Small","Left",134.13,62.014],["Small","Down",150.117,62.014],["Small","Right",166.103,62.014],["Medium","PAGE",195.166,62.014]] },
+  dn1: { name: "Digitone MK1", slug: "digitone", W: 215.0, H: 106.2, keys: [["Tall","Trig 1",43.696,40.474],["Tall","Trig 9",43.696,17.874],["Tall","Trig 2",59.834,40.474],["Tall","Trig 10",59.834,17.874],["Tall","Trig 3",75.972,40.474],["Tall","Trig 11",75.972,17.874],["Tall","Trig 4",92.11,40.474],["Tall","Trig 12",92.11,17.874],["Tall","Trig 5",108.248,40.474],["Tall","Trig 13",108.248,17.874],["Tall","Trig 6",124.385,40.474],["Tall","Trig 14",124.385,17.874],["Tall","Trig 7",140.523,40.474],["Tall","Trig 15",140.523,17.874],["Tall","Trig 8",156.661,40.474],["Tall","Trig 16",156.661,17.874],["Medium","FUNC",19.85,85.931],["Medium","MIDI",19.85,70.034],["Small","Add Notes",19.85,51.988],["Medium","PTN",19.85,33.943],["Medium","BANK",19.85,18.046],["Small","Imp/Exp",43.696,85.931],["Small","Save Proj",59.834,85.931],["Small","Unison",75.972,85.931],["Small","Tap Tempo",92.11,85.931],["Medium","Copy",46.833,69.862],["Medium","Clear",67.886,69.862],["Medium","Paste",88.939,69.862],["Small","TRIG",118.07,96.501],["Small","SYN1",134.087,96.501],["Small","SYN2",150.105,96.501],["Small","FLTR",166.122,96.501],["Small","AMP",182.14,96.501],["Small","LFO",198.157,96.501],["Small","YES",118.07,77.94],["Small","Up",150.105,77.94],["Small","NO",118.07,61.871],["Small","Left",134.087,61.871],["Small","Down",150.105,61.871],["Small","Right",166.122,61.871],["Medium","PAGE",195.064,61.871],["Small","T1",177.448,40.388],["Small","T2",198.072,40.388],["Small","T3",177.448,18.046],["Small","T4",198.072,18.046]] },
+  dn2: { name: "Digitone II", slug: "digitone2", W: 215.0, H: 105.8, keys: [["Tall","Trig 1",43.578,40.354],["Tall","Trig 9",43.578,17.731],["Tall","Trig 2",59.764,40.354],["Tall","Trig 10",59.764,17.731],["Tall","Trig 3",75.95,40.354],["Tall","Trig 11",75.95,17.731],["Tall","Trig 4",92.137,40.354],["Tall","Trig 12",92.137,17.731],["Tall","Trig 5",108.323,40.354],["Tall","Trig 13",108.323,17.731],["Tall","Trig 6",124.509,40.354],["Tall","Trig 14",124.509,17.731],["Tall","Trig 7",140.695,40.354],["Tall","Trig 15",140.695,17.731],["Tall","Trig 8",156.881,40.354],["Tall","Trig 16",156.881,17.731],["Medium","FUNC",19.844,85.489],["Small","KB Setup",19.844,69.925],["Medium","TRK",19.844,51.693],["Medium","PTN",19.844,34.685],["Medium","SONG",19.844,17.676],["Small","Perform",43.912,85.489],["Small","Save Proj",59.987,85.489],["Small","Unison",76.062,85.489],["Small","Tap Tempo",92.137,85.489],["Medium","Copy",46.913,69.814],["Medium","Clear",68.035,69.814],["Medium","Paste",88.935,69.814],["Small","TRIG",118.061,96.161],["Small","SYN",134.136,96.161],["Small","FLTR",150.211,96.161],["Small","AMP",166.286,96.161],["Small","FX",182.361,96.161],["Small","MOD",198.436,96.161],["Small","YES",118.061,77.818],["Small","Up",150.211,77.818],["Small","NO",118.061,61.865],["Small","Left",134.136,61.865],["Small","Down",150.211,61.865],["Small","Right",166.286,61.865],["Medium","PAGE",195.212,61.865],["Small","Arp",177.647,40.243],["Small","Transpose +",198.102,40.243],["Small","Note Edit",177.647,17.565],["Small","Transpose -",198.102,17.565]] },
+};
+DEVICES.custom = { name: "Individual keycaps", slug: "individual", custom: true,
+  get W() { return customSheet().W; }, get H() { return customSheet().H; }, get keys() { return customSheet().keys; } };
+const CAP_LIMIT = { Sequencer: 20, Medium: 40, Tall: 40, Small: 30 }; // what the UV jig holds
+// Individual caps are laid out in rows on a sheet (for the preview and "across all keys" artwork)
+function customSheet() {
+  const WRAP = 215, M = 8, G = 5, keys = [];
+  let x = M, y = M, rowH = 0, right = 0;
+  for (const c of state.custom || []) {
+    const [bw, bh] = CAPS[c.kind], w = bw + 2 * (BODY_CLEAR + LEAD_IN), h = bh + 2 * (BODY_CLEAR + LEAD_IN);
+    if (x + w > WRAP - M && x > M) { y += rowH + G; x = M; rowH = 0; }
+    keys.push([c.kind, c.id, x + w / 2, y + h / 2]);
+    right = Math.max(right, x + w); x += w + G; rowH = Math.max(rowH, h);
+  }
+  const W = Math.max(90, Math.round((right + M) * 10) / 10), H = Math.max(40, Math.round((y + rowH + M) * 10) / 10);
+  return { W, H, keys: keys.map(([k, id, kx, ky]) => [k, id, +kx.toFixed(3), +(H - ky).toFixed(3)]) };
+}
+const DEV = () => DEVICES[state.device] || DEVICES.dt1;
+// "across all keys" artwork region = the keys plate of the current device
+const SPAN = { get W() { return DEV().W; }, get H() { return DEV().H; } };
+const JIG = { W: 218, H: 144, rows: [["Sequencer", 10, 2, 21, 21], ["Medium", 10, 4, 21, 14.5], ["Small", 15, 2, 14, 14]], margin: 4, gap: 4 };
+const KIND_SHORT = { Sequencer: "Seq", Medium: "Med", Small: "Sm", Tall: "Med" };
+const KIND_LABEL = { Sequencer: "Sequencer", Medium: "Medium", Small: "Small", Tall: "Medium (upright)" };
+const BASE_TEXT = { Sequencer: 3.6, Medium: 2.6, Small: 1.9, Tall: 3.2 };   // mm cap height-ish font size
+const BASE_ICON = { Sequencer: 7.0, Medium: 4.6, Small: 4.4, Tall: 5.6 };   // mm icon box
+
+// ---------------------------------------------------------------------------
+// Built-in icons (24 × 24)
+// ---------------------------------------------------------------------------
+const SW = w => `fill="none" stroke="#000" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"`;
+const S = SW(2.4);
+const ICONS = {
+  play: '<path d="M7 4.5v15l12.5-7.5z"/>',
+  stop: '<rect x="5.5" y="5.5" width="13" height="13" rx="1"/>',
+  record: '<circle cx="12" cy="12" r="7"/>',
+  pause: '<rect x="6" y="5" width="4.2" height="14" rx="0.8"/><rect x="13.8" y="5" width="4.2" height="14" rx="0.8"/>',
+  up: '<path d="M12 5l7.5 10h-15z"/>',
+  down: '<path d="M12 19l7.5-10h-15z"/>',
+  left: '<path d="M5 12l10-7.5v15z"/>',
+  right: '<path d="M19 12L9 4.5v15z"/>',
+  check: `<path ${S} d="M5 12.5l4.5 4.5L19 7"/>`,
+  cross: `<path ${S} d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>`,
+  plus: `<path ${S} d="M12 5v14M5 12h14"/>`,
+  minus: `<path ${S} d="M5 12h14"/>`,
+  shift: `<path ${SW(2)} d="M12 4l8 8h-4.5v7.5h-7V12H4z"/>`,
+  note: '<circle cx="7.5" cy="17.5" r="2.7"/><circle cx="17.3" cy="15.5" r="2.7"/><path d="M8.8 17.5V6.2L20 3.6v11.9h-1.4V8.4l-8.4 2v7.1z"/>',
+  sine: `<path ${S} d="M2.5 12C5 3.5 8 3.5 12 12s7 8.5 9.5 0"/>`,
+  square: `<path ${S} d="M2.5 16H7V8h5v8h5V8h4.5"/>`,
+  saw: `<path ${S} d="M2.5 17l8-10v10l8-10v10"/>`,
+  filter: `<path ${S} d="M2.5 9h9c3.5 0 5.5 3 9.5 10"/>`,
+  envelope: `<path ${S} d="M2.5 19L6.5 5l4 7h5.5l5 7"/>`,
+  knob: `<circle ${SW(2)} cx="12" cy="12" r="8.5"/><path ${S} d="M12 12V5.5"/>`,
+  tempo: '<path fill-rule="evenodd" d="M8.2 3h7.6L20 21H4zM11 6l-.8 4h3.6L13 6z"/>',
+  folder: '<path d="M2.5 5.5h7l2 2h10v12h-19z"/>',
+  save: '<path fill-rule="evenodd" d="M4 4h13l3 3v13H4zM7 4v5h9V4zM7 13h10v7H7z"/>',
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  bars: '<rect x="3.5" y="11" width="3.5" height="9" rx=".6"/><rect x="8.5" y="5" width="3.5" height="15" rx=".6"/><rect x="13.5" y="8" width="3.5" height="12" rx=".6"/><rect x="18.5" y="13" width="3" height="7" rx=".6"/>',
+  pages: `<rect ${SW(2)} x="8" y="3.5" width="12" height="14" rx="1.5"/><path ${SW(2)} d="M5 7v12.5h11"/>`,
+  speaker: '<path d="M3.5 9h4l5.5-4.5v15L7.5 15h-4z"/><path fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" d="M16 8.5c1.6 2 1.6 5 0 7M18.6 6c3 3.5 3 8.5 0 12"/>',
+  star: '<path d="M12 2.5l2.9 6.1 6.6.7-5 4.5 1.4 6.6L12 17l-5.9 3.4 1.4-6.6-5-4.5 6.6-.7z"/>',
+  heart: '<path d="M12 20.5S3 14.6 3 8.8a4.6 4.6 0 0 1 9-2 4.6 4.6 0 0 1 9 2c0 5.8-9 11.7-9 11.7z"/>',
+  bolt: '<path d="M13.5 2L5 13.5h6L9.5 22 19 9.5h-6z"/>',
+  dot: '<circle cx="12" cy="12" r="3.2"/>',
+  ring: `<circle ${S} cx="12" cy="12" r="7"/>`,
+  loop: `<path ${SW(2.2)} d="M4 12a6 6 0 0 1 6-6h8M15 3l3 3-3 3M20 12a6 6 0 0 1-6 6H6M9 21l-3-3 3-3"/>`,
+};
+const ICON_NAMES = { play: "Play", stop: "Stop", record: "Record", pause: "Pause", up: "Up", down: "Down", left: "Left", right: "Right", check: "Yes", cross: "No", plus: "Plus", minus: "Minus", shift: "Shift", note: "Note", sine: "Sine", square: "Square wave", saw: "Saw wave", filter: "Filter", envelope: "Envelope", knob: "Knob", tempo: "Tempo", folder: "Folder", save: "Save", grid: "Bank", bars: "Track", pages: "Pages", speaker: "Sound", star: "Star", heart: "Heart", bolt: "Bolt", dot: "Dot", ring: "Ring", loop: "Loop" };
+const svgUrl = inner => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 24 24" fill="#000">${inner}</svg>`);
+
+// ---------------------------------------------------------------------------
+// Digitakt defaults
+// ---------------------------------------------------------------------------
+const DT_DEFAULT = {
+  FUNC: "FUNC", TRK: "TRK", PTN: "PTN", BANK: "BANK", PAGE: "PAGE",
+  "Imp/Exp": "IMP/EXP", "Save Proj": "SAVE\nPROJ", Direct: "DIRECT", "Tap Tempo": "TAP\nTEMPO",
+  TRIG: "TRIG", SRC: "SRC", FLTR: "FLTR", AMP: "AMP", LFO: "LFO", YES: "YES", NO: "NO",
+  SONG: "SONG", MIDI: "MIDI", FX: "FX", MOD: "MOD", SYN: "SYN", SYN1: "SYN1", SYN2: "SYN2",
+  "KB Setup": "KB\nSETUP", Perform: "PERF", Samples: "SMPL", Unison: "UNI", Arp: "ARP", "Note Edit": "NOTE\nEDIT",
+  T1: "T1", T2: "T2", T3: "T3", T4: "T4",
+};
+const DT_ICON = { Record: "record", Play: "play", Stop: "stop", Copy: "record", Clear: "play", Paste: "stop", Up: "up", Down: "down", Left: "left", Right: "right",
+  "Add Notes": "note", "Transpose +": "plus", "Transpose -": "minus" };
+function defaultKey(id) {
+  const d = { content: "text", text: "", sub: "", icon: "dot", tsize: 100, isize: 100, oy: 0, rot: 0, arr: "stack", art: "inherit", color: "#2b2d33" };
+  const m = /^Trig (\d+)$/.exec(id);
+  if (m) d.text = m[1];
+  else if (DT_ICON[id]) { d.content = "icon"; d.icon = DT_ICON[id]; d.text = id.toUpperCase(); }
+  else if (DT_DEFAULT[id]) d.text = DT_DEFAULT[id];
+  else d.content = "none"; // spare jig slots
+  return d;
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+const FONTS = ["Inter", "Space Grotesk", "IBM Plex Mono", "JetBrains Mono", "Roboto Condensed", "Barlow Condensed", "Oswald", "Bebas Neue", "Archivo Black", "Rubik", "Michroma", "Orbitron", "Audiowide", "Chakra Petch", "Syncopate", "Share Tech Mono", "Major Mono Display", "Silkscreen", "VT323", "Press Start 2P"];
+function freshState() {
+  return {
+    v: 2, device: "dt1", keysBy: {}, custom: [{ id: "Cap 1", kind: "Sequencer" }], customN: 1, layout: "dt-keys", view: "design", glow: "#ff9e3d", outlines: false, bleedArt: false, guides: true, grid: false, tab: "key",
+    font: { family: "Inter", weight: 700, upper: false, scale: 100, ls: 0.02, lh: 1.1, stroke: 0 },
+    art: { source: "pattern", mode: "span", zoom: 100, ox: 0, oy: 0, bg: "#14161b",
+           pattern: { type: "gradient", a: "#1c2a4f", b: "#7b2d5b", scale: 6, angle: 25 } },
+    out: { knock: true, ink: "#ffffff", bleed: 0.3, dpi: 600, lines: false, eachSel: false, eachMask: false },
+    keys: {},
+  };
+}
+let state = freshState();
+let assets = { images: [], icons: [], fonts: [] }; // {id, name, src, (family)}
+let selection = new Set(["Trig 1"]);
+const imgCache = new Map(); // src -> HTMLImageElement
+
+function ks(id) { return Object.assign(defaultKey(id), state.keys[id] || {}); }
+function setKeys(patch) {
+  for (const id of selection) state.keys[id] = Object.assign(state.keys[id] || {}, patch);
+  commit();
+}
+
+// ---------------------------------------------------------------------------
+// Layouts
+// ---------------------------------------------------------------------------
+function plateFor(layout) {
+  const D = DEV();
+  if (layout === "jig") { // the device's caps in the jig's slots; upright Medium caps lie turned in Medium slots
+    const keys = [], counters = {};
+    const slotKind = kind => kind === "Tall" ? "Medium" : kind;
+    let yTop = JIG.H - JIG.margin;
+    for (const [kind, cols, rows, px, py] of JIG.rows) {
+      const trigNo = k => { const m = /^Trig (\d+)$/.exec(k[1]); return m ? +m[1] : 99; };
+      const devOfKind = D.keys.filter(k => slotKind(k[0]) === kind).sort((a, b) => trigNo(a) - trigNo(b)); // trig keys in number order
+      const x0 = (JIG.W - cols * px) / 2;
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        const n = (counters[kind] = (counters[kind] || 0) + 1);
+        const dk = devOfKind[n - 1];
+        const id = dk ? dk[1] : `${KIND_SHORT[kind]} ${n}`;
+        const key = { id, kind, x: x0 + px * (i + 0.5), y: yTop - py * (j + 0.5), dev: dk ? { x: dk[2], y: dk[3] } : null, slot: `${KIND_SHORT[kind]} ${n}` };
+        if (dk && dk[0] !== kind) { key.cap = dk[0]; key.turn = 90; }
+        keys.push(key);
+      }
+      yTop -= rows * py + JIG.gap;
+    }
+    return { W: JIG.W, H: JIG.H, keys, name: `UV print jig · ${D.custom ? "your" : D.name} caps · 218 × 144 mm` };
+  }
+  const keys = D.keys.map(([kind, id, x, y]) => ({ id, kind, x, y, dev: { x, y } }));
+  return layout === "dt-full" && D.full
+    ? { W: 215, H: 176, keys, name: `${D.name} · full plate · 215 × 176 mm` }
+    : D.custom ? { W: D.W, H: D.H, keys, name: `Individual keycaps · ${keys.length} cap${keys.length === 1 ? "" : "s"}` }
+    : { W: D.W, H: D.H, keys, name: `${D.name} · keys plate · ${D.W} × ${D.H} mm` };
+}
+// Switch device: each device keeps its own key designs
+function setDevice(id) {
+  if (!DEVICES[id] || id === state.device) return;
+  state.keysBy = state.keysBy || {};
+  state.keysBy[state.device] = state.keys;
+  state.device = id;
+  state.keys = state.keysBy[id] || {};
+  delete state.keysBy[id];
+  if (state.layout === "dt-full" && !DEV().full) state.layout = "dt-keys";
+  const ids = new Set(plateFor(state.layout).keys.map(k => k.id));
+  selection = new Set([...selection].filter(i => ids.has(i)));
+  if (!selection.size) { const first = plateFor(state.layout).keys[0]; selection = new Set(first ? [first.id] : []); }
+  kindMap = null;
+}
+
+// ---------------------------------------------------------------------------
+// Drawing helpers
+// ---------------------------------------------------------------------------
+function rr(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
+}
+function mk(w, h) { const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
+function img(src) {
+  let im = imgCache.get(src);
+  if (!im) { im = new Image(); im.onload = () => { tintCache.clear(); schedule(); }; im.src = src; imgCache.set(src, im); }
+  return im.complete && im.naturalWidth ? im : null;
+}
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+function drawPattern(ctx, w, h, s, p) {
+  const sc = p.scale * s, ang = p.angle * Math.PI / 180;
+  ctx.save();
+  ctx.fillStyle = p.a; ctx.fillRect(0, 0, w, h);
+  if (p.type === "solid") { ctx.restore(); return; }
+  if (p.type === "gradient") {
+    const cx = w / 2, cy = h / 2, L = (Math.abs(Math.cos(ang)) * w + Math.abs(Math.sin(ang)) * h) / 2;
+    const g = ctx.createLinearGradient(cx - Math.cos(ang) * L, cy - Math.sin(ang) * L, cx + Math.cos(ang) * L, cy + Math.sin(ang) * L);
+    g.addColorStop(0, p.a); g.addColorStop(1, p.b);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h); ctx.restore(); return;
+  }
+  ctx.fillStyle = p.b; ctx.strokeStyle = p.b;
+  const D = Math.hypot(w, h);
+  ctx.translate(w / 2, h / 2); ctx.rotate(ang);
+  if (p.type === "stripes") {
+    for (let x = -D; x < D; x += sc) ctx.fillRect(x, -D, sc / 2, 2 * D);
+  } else if (p.type === "dots") {
+    const r = sc * 0.28;
+    for (let y = -D; y < D; y += sc) for (let x = -D; x < D; x += sc) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  } else if (p.type === "grid") {
+    const t = Math.max(1, sc * 0.08);
+    for (let x = -D; x < D; x += sc) ctx.fillRect(x, -D, t, 2 * D);
+    for (let y = -D; y < D; y += sc) ctx.fillRect(-D, y, 2 * D, t);
+  } else if (p.type === "checker") {
+    let row = 0;
+    for (let y = -D; y < D; y += sc, row++) { let col = row % 2; for (let x = -D; x < D; x += sc, col++) if (col % 2) ctx.fillRect(x, y, sc, sc); }
+  } else if (p.type === "pixels") {
+    const n = Math.ceil(2 * D / sc), r = rng(1234), small = mk(n, n), sx = small.getContext("2d");
+    sx.fillStyle = p.b;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const v = r(); if (v > 0.55) { sx.globalAlpha = Math.min(1, (v - 0.55) * 2.4); sx.fillRect(x, y, 1, 1); } }
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(small, -D, -D, n * sc, n * sc);
+  }
+  ctx.restore();
+}
+function drawCover(ctx, im, w, h, a) {
+  const k = Math.max(w / im.naturalWidth, h / im.naturalHeight) * a.zoom / 100;
+  const dw = im.naturalWidth * k, dh = im.naturalHeight * k;
+  const x = (w - dw) / 2 + (a.ox / 100) * Math.max(dw - w, w * 0.5), y = (h - dh) / 2 + (a.oy / 100) * Math.max(dh - h, h * 0.5);
+  ctx.drawImage(im, x, y, dw, dh);
+}
+function drawSource(ctx, src, w, h, s) {
+  ctx.fillStyle = state.art.bg; ctx.fillRect(0, 0, w, h);
+  if (src === "pattern") { drawPattern(ctx, w, h, s, state.art.pattern); return; }
+  const a = assets.images.find(i => i.id === src);
+  const im = a && img(a.src);
+  if (im) drawCover(ctx, im, w, h, state.art);
+}
+
+const tintCache = new Map();
+function iconImage(id) {
+  if (ICONS[id]) return img(svgUrl(ICONS[id]));
+  const a = assets.icons.find(i => i.id === id);
+  return a ? img(a.src) : null;
+}
+function tinted(id, px, color) {
+  const key = id + "|" + Math.round(px) + "|" + color;
+  if (tintCache.has(key)) return tintCache.get(key);
+  const im = iconImage(id);
+  if (!im) return null;
+  const c = mk(px, px), x = c.getContext("2d");
+  const k = Math.min(c.width / im.naturalWidth, c.height / im.naturalHeight);
+  const dw = im.naturalWidth * k, dh = im.naturalHeight * k;
+  x.drawImage(im, (c.width - dw) / 2, (c.height - dh) / 2, dw, dh);
+  x.globalCompositeOperation = "source-in"; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+  if (tintCache.size > 400) tintCache.clear();
+  tintCache.set(key, c);
+  return c;
+}
+
+function fontCss(px, weight) {
+  const f = state.font;
+  const fam = assets.fonts.find(x => x.id === f.family)?.family || f.family;
+  return `${weight || f.weight} ${px}px "${fam}", "Inter", sans-serif`;
+}
+
+// ---------------------------------------------------------------------------
+// Layers: each key holds a list of text and icon layers, each placed on its own.
+// Keys never edited keep the automatic Digitakt layout (legacyItems).
+// Layer x/y are mm from the cap centre, y up; size is % of the cap's base size.
+// ---------------------------------------------------------------------------
+let kindMap = null, kindDev = null;
+function kindOf(id) {
+  if (kindDev !== state.device || !kindMap || state.device === "custom") { kindMap = Object.fromEntries(DEV().keys.map(k => [k[1], k[0]])); kindDev = state.device; }
+  return kindMap[id] || { Seq: "Sequencer", Med: "Medium", Sm: "Small" }[id.split(" ")[0]] || "Sequencer"; }
+const applyCase = t => state.font.upper ? t.toUpperCase() : t;
+const textMm = (kind, size) => BASE_TEXT[kind] * state.font.scale / 100 * size / 100;
+const iconMmOf = (kind, size) => BASE_ICON[kind] * size / 100;
+function setFont(ctx, mm, s, weight) { ctx.font = fontCss(mm * s, weight); if ("letterSpacing" in ctx) ctx.letterSpacing = (state.font.ls * mm * s) + "px"; }
+const measureCtx = mk(4, 4).getContext("2d");
+function textWidthMm(str, mm, weight) { setFont(measureCtx, mm, 10, weight); let w = 0; for (const l of str.split("\n")) w = Math.max(w, measureCtx.measureText(applyCase(l)).width / 10); return w; }
+
+function legacyItems(K, kind) {
+  if (K.content === "none") return [];
+  const f = state.font, [, , , tw, th] = CAPS[kind];
+  const maxW = (K.rot % 180 ? th : tw) - 1.2;
+  const showText = K.content === "text" || K.content === "both", showIcon = K.content === "icon" || K.content === "both";
+  let lines = showText ? (K.text || "").split("\n").filter((l, i, a) => l !== "" || a.length === 1) : [];
+  if (lines.length === 1 && lines[0] === "") lines = [];
+  const sub = showText ? (K.sub || "") : "";
+  const iconMm = showIcon ? iconMmOf(kind, K.isize) : 0;
+  const side = K.arr === "side" && showIcon && lines.length;
+  const gap = Math.max(0.5, iconMm * 0.12);
+  let tsize = K.tsize;
+  const width = () => Math.max(lines.length ? textWidthMm(lines.join("\n"), textMm(kind, tsize)) : 0, sub ? textWidthMm(sub, textMm(kind, tsize) * 0.6, 400) : 0);
+  if (lines.length || sub) { const avail = side ? maxW - iconMm - gap : maxW, w = width(); if (w > avail && w > 0) tsize *= Math.max(0.35, avail / w); }
+  const size = textMm(kind, tsize), lh = size * f.lh, subSize = size * 0.6;
+  const textH = lines.length * lh + (sub ? subSize * 1.25 : 0);
+  const textW = (lines.length || sub) ? width() : 0;
+  let iconX = 0, iconY = 0, textX = 0, textTop = -textH / 2;
+  if (side) { const total = iconMm + gap + textW; iconX = -total / 2 + iconMm / 2; textX = iconX + iconMm / 2 + gap + textW / 2; }
+  else if (showIcon && (lines.length || sub)) {
+    const total = iconMm + gap + textH;
+    if (K.arr === "below") { textTop = -total / 2; iconY = -total / 2 + textH + gap + iconMm / 2; }
+    else { iconY = -total / 2 + iconMm / 2; textTop = -total / 2 + iconMm + gap; }
+  }
+  const up = v => +(-v + (K.oy || 0)).toFixed(2), r2 = v => +v.toFixed(2); // canvas y-down -> layer y-up
+  const items = [];
+  if (showIcon) items.push({ type: "icon", icon: K.icon, size: K.isize, x: r2(iconX), y: up(iconY), rot: 0 });
+  if (lines.length) items.push({ type: "text", text: lines.join("\n"), size: Math.round(tsize), weight: 0, x: r2(textX), y: up(textTop + lines.length * lh / 2), rot: 0 });
+  if (sub) items.push({ type: "text", text: sub, size: Math.round(tsize * 0.6), weight: 400, x: r2(textX), y: up(textTop + lines.length * lh + subSize * 0.7), rot: 0 });
+  return items;
+}
+function itemsOf(id) { const K = ks(id); return K.items || legacyItems(K, kindOf(id)); }
+
+// Draw layers around the current origin (the cap centre). bounds receives each layer's box in mm.
+function drawItems(ctx, kind, items, s, ink, bounds) {
+  const f = state.font;
+  items.forEach((it, i) => {
+    ctx.save(); ctx.translate(it.x * s, -it.y * s); ctx.rotate((it.rot || 0) * Math.PI / 180);
+    let w = 0, h = 0;
+    if (it.type === "icon") {
+      const mm = iconMmOf(kind, it.size), t = tinted(it.icon, mm * s, ink);
+      if (t) ctx.drawImage(t, -mm / 2 * s, -mm / 2 * s, mm * s, mm * s);
+      w = h = mm;
+    } else {
+      const mm = textMm(kind, it.size), lh = mm * f.lh, lines = applyCase(it.text || "").split("\n");
+      setFont(ctx, mm, s, it.weight);
+      ctx.textAlign = "center"; ctx.textBaseline = "alphabetic"; ctx.lineJoin = "round";
+      const capH = ctx.measureText("H").actualBoundingBoxAscent || mm * s * 0.72;
+      lines.forEach((l, j) => {
+        const y = (-lines.length * lh / 2 + lh * (j + 0.5)) * s + capH / 2;
+        ctx.fillText(l, 0, y);
+        if (f.stroke > 0) { ctx.lineWidth = f.stroke * s * 2; ctx.strokeText(l, 0, y); }
+        w = Math.max(w, ctx.measureText(l).width / s);
+      });
+      h = lines.length * lh;
+    }
+    ctx.restore();
+    if (bounds) {
+      const a = (it.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a));
+      bounds.push({ i, x: it.x, y: it.y, w: Math.max(1.2, w * c + h * sn + 0.6), h: Math.max(1.2, w * sn + h * c + 0.6) });
+    }
+  });
+}
+
+// The design for one cap, on a canvas covering its flat top + bleed, clipped to that shape
+function renderKeyBg(k, s, bleed, region) {
+  const [, , , tw, th, tr] = CAPS[k.kind];
+  if (k.turn) { // render the cap as it is on the device, then turn it into the slot
+    const up = renderKeyBg({ ...k, kind: k.cap, turn: 0 }, s, bleed, region);
+    const c = mk((tw + 2 * bleed) * s, (th + 2 * bleed) * s), ctx = c.getContext("2d");
+    rr(ctx, 0, 0, c.width, c.height, (tr + bleed) * s); ctx.clip();
+    ctx.save(); ctx.translate(c.width / 2, c.height / 2); ctx.rotate(k.turn * Math.PI / 180);
+    ctx.drawImage(up, -up.width / 2, -up.height / 2); ctx.restore();
+    return c;
+  }
+  const wmm = tw + 2 * bleed, hmm = th + 2 * bleed;
+  const c = mk(wmm * s, hmm * s), ctx = c.getContext("2d"), W = c.width, H = c.height, K = ks(k.id);
+  rr(ctx, 0, 0, W, H, (tr + bleed) * s); ctx.clip();
+  if (K.art === "solid") { ctx.fillStyle = K.color; ctx.fillRect(0, 0, W, H); }
+  else if (K.art === "inherit" && state.art.mode === "span" && k.dev && region) {
+    const sx = (k.dev.x - wmm / 2 + region.pad) * s, sy = (SPAN.H - k.dev.y - hmm / 2 + region.pad) * s;
+    ctx.drawImage(region.canvas, sx, sy, W, H, 0, 0, W, H);
+  } else drawSource(ctx, K.art === "inherit" ? state.art.source : K.art, W, H, s);
+  return c;
+}
+// Text and icons with ctx's origin at the cap centre: knocked out (transparent) or inked
+function paintContent(ctx, k, s, knock, bounds) {
+  const items = itemsOf(k.id);
+  if (!items.length) return;
+  ctx.save();
+  ctx.globalCompositeOperation = knock ? "destination-out" : "source-over";
+  const ink = knock ? "#000" : state.out.ink;
+  ctx.fillStyle = ink; ctx.strokeStyle = ink;
+  ctx.rotate((ks(k.id).rot + (k.turn || 0)) * Math.PI / 180);
+  drawItems(ctx, k.cap || k.kind, items, s, ink, bounds);
+  ctx.restore();
+}
+// One cap as a canvas (preview): design + content
+function renderKey(k, s, bleed, region, knock, bounds) {
+  const c = renderKeyBg(k, s, bleed, region), ctx = c.getContext("2d");
+  ctx.translate(c.width / 2, c.height / 2);
+  paintContent(ctx, k, s, knock, bounds);
+  return c;
+}
+
+function regionFor(s, bleed = 0) {
+  if (state.art.mode !== "span") return null;
+  const pad = Math.max(2, bleed + 1);
+  const c = mk((SPAN.W + 2 * pad) * s, (SPAN.H + 2 * pad) * s);
+  drawSource(c.getContext("2d"), state.art.source, c.width, c.height, s);
+  return { canvas: c, pad };
+}
+
+// Composite every key onto a plate-sized canvas (print file)
+function renderPlate(s, { bleed = 0, knock, lines, mask, guidesOnly }) {
+  const P = plateFor(state.layout);
+  const c = mk(P.W * s, P.H * s), ctx = c.getContext("2d");
+  if (!guidesOnly) {
+    const region = regionFor(s, bleed);
+    const at = k => { const [, , , tw, th] = CAPS[k.kind]; return [Math.round((k.x - tw / 2 - bleed) * s), Math.round((P.H - k.y - th / 2 - bleed) * s)]; };
+    // 1. every cap's bleed area
+    if (bleed > 0) for (const k of P.keys) ctx.drawImage(renderKeyBg(k, s, bleed, region), ...at(k));
+    // 2. each cap's own flat top again, over any neighbour's bleed
+    for (const k of P.keys) {
+      const [, , , tw, th, tr] = CAPS[k.kind];
+      ctx.save(); rr(ctx, (k.x - tw / 2) * s, (P.H - k.y - th / 2) * s, tw * s, th * s, tr * s); ctx.clip();
+      ctx.drawImage(renderKeyBg(k, s, bleed, region), ...at(k));
+      ctx.restore();
+    }
+    // 3. text and icons last, so no neighbour's artwork covers them
+    for (const k of P.keys) {
+      const [, , , tw, th, tr] = CAPS[k.kind];
+      ctx.save();
+      rr(ctx, (k.x - tw / 2 - bleed) * s, (P.H - k.y - th / 2 - bleed) * s, (tw + 2 * bleed) * s, (th + 2 * bleed) * s, (tr + bleed) * s); ctx.clip();
+      ctx.translate(k.x * s, (P.H - k.y) * s);
+      paintContent(ctx, k, s, knock);
+      ctx.restore();
+    }
+    if (mask) { ctx.globalCompositeOperation = "source-in"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, c.width, c.height); ctx.globalCompositeOperation = "source-over"; }
+  }
+  if (lines || guidesOnly) drawGuides(ctx, P, s, x => x * s, y => (P.H - y) * s, { lw: Math.max(1, 0.1 * s), plate: true, caps: true, centres: true, print: true });
+  return { canvas: c, P };
+}
+
+// Alignment guides. X/Y map plate mm (origin bottom-left) to canvas pixels.
+function drawGuides(ctx, P, s, X, Y, o) {
+  ctx.save();
+  const lw = o.lw;
+  ctx.lineWidth = lw;
+  const line = (x1, y1, x2, y2) => { ctx.beginPath(); ctx.moveTo(X(x1), Y(y1)); ctx.lineTo(X(x2), Y(y2)); ctx.stroke(); };
+  if (o.grid) {
+    ctx.strokeStyle = "rgba(92,200,255,.18)";
+    for (let x = 5; x < P.W; x += 5) line(x, 0, x, P.H);
+    for (let y = 5; y < P.H; y += 5) line(0, y, P.W, y);
+  }
+  if (o.plate) {
+    ctx.strokeStyle = "#7a7a7a"; rr(ctx, X(0) + lw / 2, Y(P.H) + lw / 2, P.W * s - lw, P.H * s - lw, CORNER_R * s); ctx.stroke();
+    ctx.strokeStyle = o.print ? "#00a0e0" : "rgba(0,170,240,.75)"; ctx.setLineDash([3 * lw, 3 * lw]);
+    line(P.W / 2, 0, P.W / 2, P.H); line(0, P.H / 2, P.W, P.H / 2);
+    ctx.setLineDash([]);
+  }
+  for (const k of P.keys) {
+    const [bw, bh, br, tw, th, tr] = CAPS[k.kind];
+    if (o.caps) {
+      ctx.strokeStyle = "#9a9a9a"; rr(ctx, X(k.x - bw / 2), Y(k.y + bh / 2), bw * s, bh * s, br * s); ctx.stroke();
+      ctx.strokeStyle = "#e5007e"; rr(ctx, X(k.x - tw / 2), Y(k.y + th / 2), tw * s, th * s, tr * s); ctx.stroke();
+      if (o.bleed > 0) {
+        const b = o.bleed;
+        ctx.strokeStyle = "#00c2b0"; ctx.setLineDash([2 * lw, 2 * lw]);
+        rr(ctx, X(k.x - tw / 2 - b), Y(k.y + th / 2 + b), (tw + 2 * b) * s, (th + 2 * b) * s, (tr + b) * s); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+    if (o.centres) { // centre cross plus edge ticks on the flat top
+      ctx.strokeStyle = o.print ? "#00a0e0" : "rgba(0,170,240,.85)";
+      const a = tw / 2, b = th / 2, t = Math.min(1.5, a / 4);
+      line(k.x - a, k.y, k.x - a + t, k.y); line(k.x + a - t, k.y, k.x + a, k.y);
+      line(k.x, k.y - b, k.x, k.y - b + t); line(k.x, k.y + b - t, k.x, k.y + b);
+      line(k.x - 0.8, k.y, k.x + 0.8, k.y); line(k.x, k.y - 0.8, k.x, k.y + 0.8);
+    }
+  }
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// Preview
+// ---------------------------------------------------------------------------
+const cv = document.getElementById("preview");
+let hover = null, lastS = 1, lastP = null;
+function drawPreview(target = cv, cssW = null) {
+  const P = plateFor(state.layout);
+  const margin = 3;
+  const dpr = target === cv ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+  const wCss = cssW || cv.parentElement.clientWidth - 28;
+  const s = (wCss * dpr) / (P.W + 2 * margin);
+  target.width = Math.round((P.W + 2 * margin) * s); target.height = Math.round((P.H + 2 * margin) * s);
+  const ctx = target.getContext("2d");
+  const lit = state.view === "lit";
+  const X = x => (x + margin) * s, Y = y => (P.H - y + margin) * s;
+  ctx.clearRect(0, 0, target.width, target.height);
+
+  // plate
+  ctx.save();
+  ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = 18 * dpr; ctx.shadowOffsetY = 4 * dpr;
+  rr(ctx, X(0), Y(P.H), P.W * s, P.H * s, CORNER_R * s);
+  ctx.fillStyle = lit ? "#0b0b0d" : "#202126"; ctx.fill(); ctx.restore();
+
+  if (state.layout === "dt-full") { // faint screen + knobs for orientation
+    ctx.save(); ctx.globalAlpha = lit ? 0.35 : 0.5; ctx.strokeStyle = "#3a3b42"; ctx.lineWidth = Math.max(1, 0.3 * s);
+    const sx = v => 215 / 2 + (v - 750) / 6.935, sy = v => 176 / 2 - (v - 619.5) / 6.935;
+    rr(ctx, X(sx(232)), Y(sy(163)), (sx(745) - sx(232)) * s, (sy(163) - sy(519)) * s, 1 * s); ctx.stroke();
+    for (const [kx, ky] of [[113, 232], [113, 410], [855, 232], [1028, 232], [1203, 232], [1377, 232], [855, 410], [1028, 410], [1203, 410], [1377, 410]]) { ctx.beginPath(); ctx.arc(X(sx(kx)), Y(sy(ky)), 95 / 6.935 / 2 * s, 0, 7); ctx.stroke(); }
+    ctx.restore();
+  }
+
+  const region = regionFor(s);
+  const live = target === cv;
+  if (live) layerBounds.clear();
+  const glowLayer = lit ? mk(target.width, target.height) : null;
+  const gx = glowLayer && glowLayer.getContext("2d");
+  for (const k of P.keys) {
+    const [bw, bh, br, tw, th, tr] = CAPS[k.kind];
+    const rw = bw + 2 * (BODY_CLEAR + LEAD_IN), rh = bh + 2 * (BODY_CLEAR + LEAD_IN);
+    rr(ctx, X(k.x - rw / 2), Y(k.y + rh / 2), rw * s, rh * s, (br + BODY_CLEAR + LEAD_IN) * s);
+    ctx.fillStyle = lit ? "#050506" : "#141518"; ctx.fill();
+    // cap body (translucent white plastic)
+    rr(ctx, X(k.x - bw / 2), Y(k.y + bh / 2), bw * s, bh * s, br * s);
+    if (lit) { ctx.fillStyle = state.glow; ctx.globalAlpha = 0.28; ctx.fill(); ctx.globalAlpha = 1; }
+    else { const g = ctx.createLinearGradient(0, Y(k.y + bh / 2), 0, Y(k.y - bh / 2)); g.addColorStop(0, "#e9e7e2"); g.addColorStop(1, "#bdbab3"); ctx.fillStyle = g; ctx.fill(); }
+    const kx = X(k.x - tw / 2), ky = Y(k.y + th / 2);
+    rr(ctx, kx, ky, tw * s, th * s, tr * s);
+    ctx.fillStyle = lit ? state.glow : "#f1efea"; ctx.fill();
+    const bounds = live ? [] : null;
+    const kc = renderKey(k, s, 0, region, state.out.knock, bounds); // the preview shows the flat top only
+    if (live) layerBounds.set(k.id, bounds);
+    ctx.drawImage(kc, kx, ky, tw * s, th * s);
+    if (lit) { // light that passes the unprinted areas
+      gx.save(); gx.translate(kx, ky);
+      rr(gx, 0, 0, tw * s, th * s, tr * s); gx.fillStyle = state.glow; gx.fill();
+      gx.globalCompositeOperation = "destination-out"; gx.drawImage(kc, 0, 0, tw * s, th * s);
+      gx.restore();
+    }
+  }
+  if (lit) {
+    ctx.save(); ctx.globalCompositeOperation = "lighter";
+    ctx.filter = `blur(${Math.max(2, 0.6 * s)}px)`; ctx.globalAlpha = 0.9; ctx.drawImage(glowLayer, 0, 0);
+    ctx.filter = "none"; ctx.globalAlpha = 0.35; ctx.drawImage(glowLayer, 0, 0);
+    ctx.restore();
+  }
+  if (state.bleedArt && state.out.bleed > 0) { // the artwork printed past each flat top, see-through
+    const { canvas: pc } = renderPlate(s, { bleed: state.out.bleed, knock: state.out.knock });
+    const px = pc.getContext("2d");
+    px.globalCompositeOperation = "destination-out"; px.fillStyle = "#000";
+    for (const k of P.keys) { const [, , , tw, th, tr] = CAPS[k.kind]; rr(px, (k.x - tw / 2) * s, (P.H - k.y - th / 2) * s, tw * s, th * s, tr * s); px.fill(); }
+    ctx.save(); ctx.globalAlpha = 0.7; ctx.drawImage(pc, Math.round(X(0)), Math.round(Y(P.H))); ctx.restore();
+  }
+  if (live) {
+    if (state.grid || state.guides || state.outlines)
+      drawGuides(ctx, P, s, X, Y, { lw: Math.max(1, dpr), grid: state.grid, plate: state.guides, centres: state.guides, caps: state.outlines, bleed: state.outlines ? state.out.bleed : 0 });
+    for (const k of P.keys) { // the active layer on each selected cap
+      if (!selection.has(k.id)) continue;
+      const b = (layerBounds.get(k.id) || []).find(b => b.i === activeLayer); if (!b) continue;
+      ctx.save(); ctx.translate(X(k.x), Y(k.y)); ctx.rotate((ks(k.id).rot + (k.turn || 0)) * Math.PI / 180);
+      ctx.setLineDash([3 * dpr, 3 * dpr]); ctx.strokeStyle = "#5cc8ff"; ctx.lineWidth = dpr;
+      ctx.strokeRect((b.x - b.w / 2) * s, (-b.y - b.h / 2) * s, b.w * s, b.h * s);
+      ctx.restore();
+    }
+    for (const k of P.keys) {
+      const isSel = selection.has(k.id), isHover = hover === k.id;
+      if (!isSel && !isHover) continue;
+      const [bw, bh, br] = CAPS[k.kind];
+      ctx.lineWidth = (isSel ? 2 : 1.25) * dpr; ctx.strokeStyle = isSel ? "#5cc8ff" : "rgba(255,255,255,.55)";
+      rr(ctx, X(k.x - bw / 2) - 2 * dpr, Y(k.y + bh / 2) - 2 * dpr, bw * s + 4 * dpr, bh * s + 4 * dpr, br * s + 2 * dpr); ctx.stroke();
+    }
+    lastS = s / dpr; lastP = P;
+  }
+  return target;
+}
+
+let raf = 0;
+function schedule() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; drawPreview(); drawFontSample(); }); }
+
+const layerBounds = new Map();
+let activeLayer = 0, drag = null, suppressClick = false, nudgeTimer = 0;
+const HINT = "Click a key to edit it. Shift- or ⌘-click to select several. Drag text or icons to move them.";
+function ptMm(ev) { const r = cv.getBoundingClientRect(); return { x: (ev.clientX - r.left) / lastS - 3, y: lastP.H - ((ev.clientY - r.top) / lastS - 3) }; }
+function keyAt(ev) {
+  if (!lastP) return null;
+  const { x, y } = ptMm(ev);
+  for (const k of lastP.keys) { const [bw, bh] = CAPS[k.kind]; if (Math.abs(x - k.x) <= bw / 2 + 0.8 && Math.abs(y - k.y) <= bh / 2 + 0.8) return k; }
+  return null;
+}
+// plate-mm delta (y up) -> the cap's layer coordinates, undoing its whole-key rotation
+function toLocal(k, dx, dyUp) { const a = -(ks(k.id).rot + (k.turn || 0)) * Math.PI / 180, dy = -dyUp; return { x: dx * Math.cos(a) - dy * Math.sin(a), y: -(dx * Math.sin(a) + dy * Math.cos(a)) }; }
+function layerAt(ev) {
+  if (!lastP) return null;
+  const p = ptMm(ev);
+  for (const k of lastP.keys) {
+    const bs = layerBounds.get(k.id); if (!bs || !bs.length) continue;
+    const [, , , tw, th] = CAPS[k.kind];
+    if (Math.abs(p.x - k.x) > tw / 2 || Math.abs(p.y - k.y) > th / 2) continue;
+    const l = toLocal(k, p.x - k.x, p.y - k.y);
+    for (let j = bs.length - 1; j >= 0; j--) { const b = bs[j]; if (Math.abs(l.x - b.x) <= b.w / 2 && Math.abs(l.y - b.y) <= b.h / 2) return { k, i: b.i }; }
+  }
+  return null;
+}
+cv.addEventListener("pointerdown", ev => {
+  if (ev.button !== 0 || ev.shiftKey || ev.metaKey || ev.ctrlKey) return;
+  const hit = layerAt(ev); if (!hit) return;
+  if (!selection.has(hit.k.id)) selection = new Set([hit.k.id]);
+  activeLayer = hit.i; materialize();
+  const orig = new Map();
+  for (const id of selection) { const it = state.keys[id].items[activeLayer]; if (it) orig.set(id, { x: it.x, y: it.y }); }
+  drag = { k: hit.k, p0: ptMm(ev), orig, moved: false };
+  try { cv.setPointerCapture(ev.pointerId); } catch {}
+  showTab("key"); syncUI(); schedule();
+});
+cv.addEventListener("pointermove", ev => {
+  if (drag) {
+    const p = ptMm(ev), d = toLocal(drag.k, p.x - drag.p0.x, p.y - drag.p0.y);
+    if (!drag.moved && Math.hypot(d.x, d.y) < 0.2) return;
+    drag.moved = true;
+    for (const [id, o] of drag.orig) {
+      const it = state.keys[id].items[activeLayer]; if (!it) continue;
+      let x = o.x + d.x, y = o.y + d.y;
+      if (!ev.altKey) { if (Math.abs(x) < 0.3) x = 0; if (Math.abs(y) < 0.3) y = 0; } // snap to the cap's centre lines
+      it.x = +x.toFixed(2); it.y = +y.toFixed(2);
+    }
+    syncLayer(); schedule(); return;
+  }
+  const k = keyAt(ev), id = k ? k.id : null;
+  cv.classList.toggle("move", !!layerAt(ev));
+  if (id !== hover) { hover = id; schedule(); hint.textContent = k ? `${k.slot ? k.slot + " → " : ""}${k.id} · ${k.kind} cap` : HINT; }
+});
+const endDrag = () => { if (drag) { if (drag.moved) { suppressClick = true; setTimeout(() => suppressClick = false, 0); commit(); } drag = null; } };
+cv.addEventListener("pointerup", endDrag);
+cv.addEventListener("pointercancel", endDrag);
+cv.addEventListener("mouseleave", () => { hover = null; schedule(); });
+cv.addEventListener("click", ev => {
+  if (suppressClick) { suppressClick = false; return; }
+  const k = keyAt(ev);
+  if (!k) { if (!(ev.shiftKey || ev.metaKey || ev.ctrlKey)) { selection.clear(); syncUI(); schedule(); } return; }
+  if (ev.shiftKey || ev.metaKey || ev.ctrlKey) { selection.has(k.id) ? selection.delete(k.id) : selection.add(k.id); }
+  else selection = new Set([k.id]);
+  showTab("key"); syncUI(); schedule();
+});
+const hint = document.getElementById("hint");
+
+// ---------------------------------------------------------------------------
+// UI wiring
+// ---------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+function bindRange(id, outId, get, set, fmt) {
+  const el = $(id), out = outId && $(outId);
+  el.addEventListener("input", () => { set(parseFloat(el.value)); if (out) out.textContent = fmt(parseFloat(el.value)); schedule(); saveSoon(); });
+  el.addEventListener("change", () => commit());
+  return () => { const v = get(); el.value = v; if (out) out.textContent = fmt(v); };
+}
+const syncers = [];
+function bindKeyRange(id, outId, prop, fmt) {
+  syncers.push(bindRange(id, outId, () => firstSel()[prop], v => { for (const i of selection) state.keys[i] = Object.assign(state.keys[i] || {}, { [prop]: v }); }, fmt));
+}
+function firstSel() { const id = [...selection][0]; return id ? ks(id) : defaultKey("Trig 1"); }
+
+bindKeyRange("k-rot", "o-rot", "rot", v => v + "°");
+syncers.push(bindRange("a-zoom", "o-zoom", () => state.art.zoom, v => state.art.zoom = v, v => v + "%"));
+syncers.push(bindRange("a-ox", "o-ox", () => state.art.ox, v => state.art.ox = v, v => v));
+syncers.push(bindRange("a-oy", "o-oy2", () => state.art.oy, v => state.art.oy = v, v => v));
+syncers.push(bindRange("p-scale", "o-pscale", () => state.art.pattern.scale, v => state.art.pattern.scale = v, v => v + " mm"));
+syncers.push(bindRange("p-angle", "o-pangle", () => state.art.pattern.angle, v => state.art.pattern.angle = v, v => v + "°"));
+syncers.push(bindRange("t-scale", "o-tscale", () => state.font.scale, v => state.font.scale = v, v => v + "%"));
+syncers.push(bindRange("t-ls", "o-tls", () => state.font.ls, v => state.font.ls = v, v => v.toFixed(2)));
+syncers.push(bindRange("t-lh", "o-tlh", () => state.font.lh, v => state.font.lh = v, v => v.toFixed(2)));
+syncers.push(bindRange("t-stroke", "o-tstroke", () => state.font.stroke, v => state.font.stroke = v, v => v.toFixed(2) + " mm"));
+syncers.push(bindRange("o-bleed", "o-bleedv", () => state.out.bleed, v => state.out.bleed = v, v => v.toFixed(1) + " mm"));
+
+// ---- layers ----
+function materialize() { // give every selected key its own editable layer list
+  for (const id of selection) { const cur = state.keys[id] || (state.keys[id] = {}); if (!cur.items) cur.items = legacyItems(ks(id), kindOf(id)).map(o => ({ ...o })); }
+}
+function curItems() { const id = [...selection][0]; return id ? itemsOf(id) : []; }
+function curLayer() { return curItems()[activeLayer]; }
+function editLayer(patch, now = true) {
+  materialize();
+  for (const id of selection) { const it = state.keys[id].items[activeLayer]; if (it) Object.assign(it, patch); }
+  if (now) commit(); else { schedule(); saveSoon(); }
+}
+function addLayers(make) { // make(id) -> new layer for that key, or null
+  if (!selection.size) return;
+  materialize();
+  for (const id of selection) { const it = make(id); if (it) state.keys[id].items.push(it); }
+  activeLayer = state.keys[[...selection][0]].items.length - 1;
+  commit();
+}
+function deleteLayer(i) {
+  materialize();
+  for (const id of selection) state.keys[id].items.splice(i, 1);
+  activeLayer = Math.max(0, Math.min(activeLayer, curItems().length - 1));
+  commit();
+}
+const layerSyncers = [];
+function syncLayer() { layerSyncers.forEach(f => f()); }
+function bindLayerRange(id, outId, prop, fmt) {
+  const el = $(id), out = $(outId);
+  el.addEventListener("input", () => { const v = parseFloat(el.value); out.textContent = fmt(v); editLayer({ [prop]: v }, false); });
+  el.addEventListener("change", () => commit());
+  layerSyncers.push(() => { const L = curLayer(); if (!L) return; const v = L[prop] || 0; el.value = v; out.textContent = fmt(v); });
+}
+const signed = v => (v > 0 ? "+" : "") + v.toFixed(2);
+bindLayerRange("l-size", "o-lsize", "size", v => Math.round(v) + "%");
+bindLayerRange("l-x", "o-lx", "x", signed);
+bindLayerRange("l-y", "o-ly", "y", signed);
+bindLayerRange("l-rot", "o-lrot", "rot", v => Math.round(v) + "°");
+$("addText").onclick = () => { addLayers(() => ({ type: "text", text: "TEXT", size: 100, weight: 0, x: 0, y: 0, rot: 0 })); $("k-text").focus(); $("k-text").select(); };
+$("addIcon").onclick = () => addLayers(() => ({ type: "icon", icon: "dot", size: 100, x: 0, y: 0, rot: 0 }));
+$("dupLayer").onclick = () => addLayers(id => { const it = state.keys[id].items[activeLayer]; return it ? { ...it, x: +(it.x + 1).toFixed(2), y: +(it.y - 1).toFixed(2) } : null; });
+$("centreX").onclick = () => editLayer({ x: 0 });
+$("centreY").onclick = () => editLayer({ y: 0 });
+function renderLayerList(items = curItems()) {
+  const list = $("layerList");
+  if (!items.length) { list.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: "No text or icons on this key. Add a layer above." })); return; }
+  list.replaceChildren(...items.map((it, i) => {
+    const row = document.createElement("div"); row.className = "layer"; row.setAttribute("aria-current", String(i === activeLayer));
+    const pick = document.createElement("button"); pick.className = "pick";
+    const g = document.createElement("span"); g.className = "glyph";
+    if (it.type === "icon") {
+      const up = assets.icons.find(a => a.id === it.icon), im = document.createElement("img"); im.alt = "";
+      im.src = ICONS[it.icon] ? svgUrl(ICONS[it.icon]) : (up ? up.src : ""); if (!ICONS[it.icon]) im.style.filter = "none";
+      g.append(im);
+    } else g.textContent = "T";
+    const lbl = document.createElement("span"); lbl.className = "lbl";
+    lbl.textContent = it.type === "icon" ? (ICON_NAMES[it.icon] || assets.icons.find(a => a.id === it.icon)?.name || "Icon") : ((it.text || "").replace(/\n/g, " ⏎ ") || "(empty text)");
+    pick.append(g, lbl); pick.onclick = () => { activeLayer = i; syncUI(); schedule(); };
+    const del = document.createElement("button"); del.className = "del"; del.textContent = "×"; del.title = "Delete layer"; del.setAttribute("aria-label", "Delete layer " + (i + 1));
+    del.onclick = () => deleteLayer(i);
+    row.append(pick, del); return row;
+  }));
+}
+
+function bindColor(id, get, set) {
+  const el = $(id);
+  el.addEventListener("input", () => { set(el.value); schedule(); saveSoon(); });
+  el.addEventListener("change", () => commit());
+  syncers.push(() => { el.value = get(); });
+}
+bindColor("a-bg", () => state.art.bg, v => state.art.bg = v);
+bindColor("p-a", () => state.art.pattern.a, v => state.art.pattern.a = v);
+bindColor("p-b", () => state.art.pattern.b, v => state.art.pattern.b = v);
+bindColor("o-ink", () => state.out.ink, v => state.out.ink = v);
+bindColor("glow", () => state.glow, v => state.glow = v);
+bindColor("k-color", () => firstSel().color, v => { for (const i of selection) state.keys[i] = Object.assign(state.keys[i] || {}, { color: v, art: "solid" }); });
+
+$("p-swap").onclick = () => { const p = state.art.pattern; [p.a, p.b] = [p.b, p.a]; commit(); };
+$("p-type").onchange = e => { state.art.pattern.type = e.target.value; commit(); };
+$("a-source").onchange = e => { state.art.source = e.target.value; commit(); };
+$("k-art").onchange = e => setKeys({ art: e.target.value });
+$("t-font").onchange = e => { state.font.family = e.target.value; loadFont().then(schedule); commit(); };
+$("t-upper").onchange = e => { state.font.upper = e.target.checked; commit(); };
+$("o-knock").onchange = e => { state.out.knock = e.target.checked; commit(); };
+$("o-lines").onchange = e => { state.out.lines = e.target.checked; commit(); };
+$("o-dpi").onchange = e => { state.out.dpi = +e.target.value; commit(); };
+$("showOutlines").onchange = e => { state.outlines = e.target.checked; commit(); };
+$("showBleed").onchange = e => { state.bleedArt = e.target.checked; commit(); };
+$("showGuides").onchange = e => { state.guides = e.target.checked; commit(); };
+$("showGrid").onchange = e => { state.grid = e.target.checked; commit(); };
+
+let textTimer = 0;
+$("k-text").addEventListener("input", e => { editLayer({ text: e.target.value }, false); renderLayerList(); clearTimeout(textTimer); textTimer = setTimeout(commit, 600); });
+
+function segBind(containerId, attr, onPick) {
+  $(containerId).addEventListener("click", e => { const b = e.target.closest("button"); if (b && b.dataset[attr] !== undefined) onPick(b.dataset[attr]); });
+}
+segBind("lwSeg", "lw", v => editLayer({ weight: +v }));
+segBind("modeSeg", "mode", v => { state.art.mode = v; commit(); });
+segBind("weightSeg", "w", v => { state.font.weight = +v; loadFont().then(schedule); commit(); });
+$("device").onchange = e => { setDevice(e.target.value); commit(); };
+document.querySelectorAll("[data-addcap]").forEach(b => b.onclick = () => {
+  const kind = b.dataset.addcap, n = state.custom.filter(c => c.kind === kind).length;
+  if (n >= CAP_LIMIT[kind]) { toast(`The UV jig holds ${CAP_LIMIT[kind]} caps of this size.`, true); return; }
+  const id = `Cap ${++state.customN}`;
+  state.custom.push({ id, kind }); selection = new Set([id]); activeLayer = 0;
+  if (state.layout === "dt-full") state.layout = "dt-keys";
+  commit();
+});
+$("dupCap").onclick = () => {
+  const add = [];
+  for (const c of state.custom.filter(c => selection.has(c.id))) {
+    if (state.custom.filter(x => x.kind === c.kind).length + add.filter(x => x.kind === c.kind).length >= CAP_LIMIT[c.kind]) continue;
+    const id = `Cap ${++state.customN}`;
+    add.push({ id, kind: c.kind });
+    if (state.keys[c.id]) state.keys[id] = JSON.parse(JSON.stringify(state.keys[c.id]));
+  }
+  if (!add.length) return;
+  state.custom.push(...add); selection = new Set(add.map(c => c.id)); commit();
+};
+$("delCap").onclick = () => {
+  if (!selection.size) return;
+  const n = selection.size;
+  state.custom = state.custom.filter(c => !selection.has(c.id));
+  for (const id of selection) delete state.keys[id];
+  const first = plateFor(state.layout).keys[0]; selection = new Set(first ? [first.id] : []);
+  commit(); toast(`Removed ${n} cap${n === 1 ? "" : "s"}`);
+};
+$("o-eachSel").onchange = e => { state.out.eachSel = e.target.checked; commit(); };
+$("o-eachMask").onchange = e => { state.out.eachMask = e.target.checked; commit(); };
+document.querySelectorAll("[data-layout]").forEach(b => b.onclick = () => { state.layout = b.dataset.layout; selection = new Set([...selection].filter(id => plateFor(state.layout).keys.some(k => k.id === id))); commit(); });
+document.querySelectorAll("[data-view]").forEach(b => b.onclick = () => { state.view = b.dataset.view; commit(); });
+document.querySelectorAll("[data-selset]").forEach(b => b.onclick = () => {
+  const v = b.dataset.selset, keys = plateFor(state.layout).keys;
+  selection = new Set(v === "none" ? [] : keys.filter(k => v === "all" || (v === "trig" ? /^Trig \d+$/.test(k.id) : k.kind === v)).map(k => k.id));
+  syncUI(); schedule();
+});
+$("resetKeys").onclick = () => { for (const i of selection) delete state.keys[i]; commit(); toast(`Reset ${selection.size} key${selection.size === 1 ? "" : "s"}`); };
+
+function showTab(t) {
+  state.tab = t;
+  for (const n of ["key", "art", "type", "out"]) { $("tab-" + n).setAttribute("aria-selected", n === t); $("pane-" + n).hidden = n !== t; }
+}
+for (const n of ["key", "art", "type", "out"]) $("tab-" + n).onclick = () => { showTab(n); saveSoon(); };
+
+function pressed(containerSel, attr, value) {
+  document.querySelectorAll(containerSel + " button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attr]) === String(value)));
+}
+function fillSelect(el, opts, value) {
+  el.replaceChildren(...opts.map(([v, label]) => { const o = document.createElement("option"); o.value = v; o.textContent = label; return o; }));
+  el.value = value;
+}
+
+function syncUI() {
+  const P = plateFor(state.layout);
+  $("plateInfo").textContent = P.name;
+  $("device").value = state.device || "dt1";
+  $("lay-dt-full").hidden = !DEV().full;
+  const custom = !!DEV().custom;
+  $("capsGroup").hidden = !custom; $("chipTrig").hidden = custom; $("chipSeq").hidden = !custom;
+  $("lay-dt-keys").textContent = custom ? "Caps sheet" : "Keys plate";
+  $("quickDl").textContent = custom ? "Download cap PNGs" : "Download print PNG";
+  if (custom) {
+    const n = state.custom.length, by = k => state.custom.filter(c => c.kind === k).length;
+    $("capCount").textContent = n ? `${n} cap${n === 1 ? "" : "s"}: ${by("Sequencer")} Sequencer, ${by("Medium") + by("Tall")} Medium, ${by("Small")} Small. Print them one file per cap (Export tab), or all at once on the UV jig.`
+      : "No caps yet. Add one above.";
+  }
+  $("o-eachSel").checked = !!state.out.eachSel; $("o-eachMask").checked = !!state.out.eachMask;
+  $("dlEachSub").textContent = state.out.eachMask ? "PNG + mask per cap · ZIP" : "PNG per cap · ZIP";
+  pressed(".bar .seg[aria-label=Plate]", "layout", state.layout);
+  pressed(".bar .seg[aria-label=View]", "view", state.view);
+  $("glowWrap").style.visibility = state.view === "lit" ? "visible" : "hidden";
+  $("showOutlines").checked = state.outlines; $("showBleed").checked = !!state.bleedArt; $("showGuides").checked = state.guides; $("showGrid").checked = state.grid;
+  syncers.forEach(f => f());
+
+  // selection
+  const sel = [...selection];
+  const keys = P.keys.filter(k => selection.has(k.id));
+  $("keyEditor").style.opacity = sel.length ? 1 : 0.4;
+  $("keyEditor").inert = !sel.length;
+  if (!sel.length) { $("selTitle").textContent = "No key selected"; $("selSub").textContent = "Click a key on the plate, or pick a group below."; }
+  else if (sel.length === 1) {
+    const k = keys[0] || { kind: "Sequencer" }, c = CAPS[k.kind];
+    $("selTitle").textContent = (k.slot && k.slot !== k.id ? k.slot + " → " : "") + sel[0];
+    const cc = CAPS[k.cap || k.kind];
+    $("selSub").textContent = `${KIND_LABEL[k.cap || k.kind]} cap${k.turn ? " (lies turned in the jig)" : ""} · print area ${cc[3]} × ${cc[4]} mm`;
+  } else {
+    const kinds = [...new Set(keys.map(k => KIND_LABEL[k.cap || k.kind]))];
+    $("selTitle").textContent = `${sel.length} keys selected`;
+    $("selSub").textContent = kinds.join(", ") + " · changes apply to all of them";
+  }
+  const K = firstSel();
+  const items = curItems();
+  if (activeLayer >= items.length) activeLayer = items.length - 1;
+  if (activeLayer < 0) activeLayer = 0;
+  renderLayerList(items);
+  const L = items[activeLayer];
+  $("layerEditor").hidden = !L;
+  if (L) {
+    $("layerTitle").textContent = `${L.type === "icon" ? "Icon" : "Text"} layer ${activeLayer + 1}` + (sel.length > 1 ? ` · on all ${sel.length} keys` : "");
+    $("textGroup").hidden = L.type !== "text"; $("iconGroup").hidden = L.type !== "icon";
+    if (document.activeElement !== $("k-text")) $("k-text").value = L.text || "";
+    pressed("#lwSeg", "lw", L.weight || 0);
+    if (L.type === "icon") buildIconGrid(L.icon);
+    syncLayer();
+  }
+  fillSelect($("k-art"), [["inherit", "Plate design"], ["solid", "Solid colour"], ["pattern", "Pattern (fill this key)"], ...assets.images.map(i => [i.id, i.name])], K.art);
+  $("k-colorRow").hidden = K.art !== "solid";
+
+  // artwork
+  fillSelect($("a-source"), [["pattern", "Pattern"], ...assets.images.map(i => [i.id, "Image: " + i.name])], state.art.source);
+  pressed("#modeSeg", "mode", state.art.mode);
+  $("p-type").value = state.art.pattern.type;
+  $("patternGroup").hidden = state.art.source !== "pattern";
+  buildThumbs();
+
+  // type
+  fillSelect($("t-font"), [...FONTS.map(f => [f, f]), ...assets.fonts.map(f => [f.id, f.name + " (uploaded)"])], state.font.family);
+  pressed("#weightSeg", "w", state.font.weight);
+  $("t-upper").checked = state.font.upper;
+
+  // export
+  $("o-knock").checked = state.out.knock; $("inkRow").hidden = state.out.knock;
+  $("o-lines").checked = state.out.lines; $("o-dpi").value = String(state.out.dpi);
+  $("undo").disabled = hist.i <= 0; $("redo").disabled = hist.i >= hist.stack.length - 1;
+}
+
+function buildIconGrid(current) {
+  const g = $("iconGrid");
+  const items = [...Object.keys(ICONS).map(id => [id, svgUrl(ICONS[id]), ICON_NAMES[id]]), ...assets.icons.map(i => [i.id, i.src, i.name])];
+  if (g.dataset.sig !== items.map(i => i[0]).join()) {
+    g.dataset.sig = items.map(i => i[0]).join();
+    g.replaceChildren(...items.map(([id, src, name]) => {
+      const b = document.createElement("button"); b.className = "icon-btn"; b.dataset.icon = id; b.title = name; b.setAttribute("aria-label", name);
+      const im = document.createElement("img"); im.src = src; im.alt = "";
+      if (!ICONS[id]) im.style.filter = "none";
+      b.append(im); return b;
+    }));
+  }
+  g.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.icon === current));
+}
+$("iconGrid").addEventListener("click", e => { const b = e.target.closest("button"); if (b) editLayer({ icon: b.dataset.icon }); });
+
+function buildThumbs() {
+  const t = $("thumbs");
+  if (!assets.images.length) { t.replaceChildren(Object.assign(document.createElement("div"), { className: "empty", textContent: "No images yet. Upload one or more to use them as the design." })); t.style.display = "block"; return; }
+  t.style.display = "";
+  t.replaceChildren(...assets.images.map(a => {
+    const b = document.createElement("div"); b.className = "thumb"; b.setAttribute("role", "button"); b.tabIndex = 0; b.title = a.name;
+    b.setAttribute("aria-pressed", state.art.source === a.id);
+    const im = document.createElement("img"); im.src = a.src; im.alt = a.name;
+    const x = document.createElement("button"); x.className = "x"; x.textContent = "×"; x.setAttribute("aria-label", "Remove " + a.name);
+    x.onclick = e => { e.stopPropagation(); removeImage(a.id); };
+    b.onclick = () => { state.art.source = state.art.source === a.id ? "pattern" : a.id; commit(); };
+    b.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.click(); } };
+    b.append(im, x); return b;
+  }));
+}
+function removeImage(id) {
+  assets.images = assets.images.filter(i => i.id !== id);
+  if (state.art.source === id) state.art.source = "pattern";
+  for (const k in state.keys) if (state.keys[k].art === id) state.keys[k].art = "inherit";
+  commit();
+}
+
+// ---------------------------------------------------------------------------
+// Uploads
+// ---------------------------------------------------------------------------
+const readAs = (file, how) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r[how](file); });
+const uid = p => p + Math.random().toString(36).slice(2, 9);
+async function downscale(dataUrl, max = 4096) {
+  const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = dataUrl; });
+  if (Math.max(im.naturalWidth, im.naturalHeight) <= max || dataUrl.startsWith("data:image/svg")) return dataUrl;
+  const k = max / Math.max(im.naturalWidth, im.naturalHeight), c = mk(im.naturalWidth * k, im.naturalHeight * k);
+  c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+  return c.toDataURL(dataUrl.startsWith("data:image/png") ? "image/png" : "image/jpeg", 0.92);
+}
+$("imgUpload").onchange = async e => {
+  const files = [...e.target.files]; e.target.value = "";
+  let last = null;
+  for (const f of files) {
+    try { const src = await downscale(await readAs(f, "readAsDataURL")); last = { id: uid("img_"), name: f.name.replace(/\.[^.]+$/, ""), src }; assets.images.push(last); }
+    catch { toast(`Couldn't read ${f.name}. Try a PNG or JPG.`, true); }
+  }
+  if (last) { state.art.source = last.id; commit(); toast(`Added ${files.length} image${files.length === 1 ? "" : "s"}`); }
+};
+function normaliseSvg(text) {
+  const doc = new DOMParser().parseFromString(text, "image/svg+xml");
+  const svg = doc.documentElement;
+  if (svg.nodeName !== "svg") throw new Error("not svg");
+  svg.querySelectorAll("script, foreignObject").forEach(n => n.remove());
+  const vb = (svg.getAttribute("viewBox") || "").split(/[\s,]+/).map(Number);
+  let w = parseFloat(svg.getAttribute("width")), h = parseFloat(svg.getAttribute("height"));
+  if (!(w > 0 && h > 0)) { if (vb.length === 4 && vb[2] > 0) { w = 512; h = 512 * vb[3] / vb[2]; } else { w = h = 512; } }
+  const k = 512 / Math.max(w, h);
+  if (!svg.getAttribute("viewBox")) svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("width", w * k); svg.setAttribute("height", h * k);
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+}
+$("iconUpload").onchange = async e => {
+  const files = [...e.target.files]; e.target.value = "";
+  let last = null;
+  for (const f of files) {
+    try {
+      const src = /svg/i.test(f.type) || /\.svg$/i.test(f.name) ? normaliseSvg(await readAs(f, "readAsText")) : await downscale(await readAs(f, "readAsDataURL"), 1024);
+      last = { id: uid("ico_"), name: f.name.replace(/\.[^.]+$/, ""), src }; assets.icons.push(last);
+    } catch { toast(`Couldn't read ${f.name} as an icon.`, true); }
+  }
+  if (last && selection.size) { const L = curLayer(); if (L && L.type === "icon") editLayer({ icon: last.id }); else addLayers(() => ({ type: "icon", icon: last.id, size: 100, x: 0, y: 0, rot: 0 })); }
+  else if (last) commit();
+};
+async function registerFont(a) {
+  try { const ff = new FontFace(a.family, `url(${a.src})`); await ff.load(); document.fonts.add(ff); tintCache.clear(); schedule(); return true; }
+  catch { return false; }
+}
+$("fontUpload").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const a = { id: uid("font_"), name: f.name.replace(/\.[^.]+$/, ""), src: await readAs(f, "readAsDataURL") };
+  a.family = "UF " + a.id;
+  if (!(await registerFont(a))) { toast(`${f.name} isn't a font the browser can read. Try TTF, OTF or WOFF.`, true); return; }
+  assets.fonts.push(a); state.font.family = a.id; commit(); toast(`Using ${a.name}`);
+};
+function loadFont() {
+  if (assets.fonts.some(f => f.id === state.font.family)) return Promise.resolve();
+  return document.fonts.load(`${state.font.weight} 40px "${state.font.family}"`).catch(() => {});
+}
+
+function drawFontSample() {
+  const c = $("fontSample"); if ($("pane-type").hidden) return;
+  const ctx = c.getContext("2d"); ctx.clearRect(0, 0, c.width, c.height);
+  ctx.fillStyle = "#e8e6e1"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  const txt = state.font.upper ? "FUNC  TRK  PTN  1 2 3 4" : "FUNC  TRK  PTN  1 2 3 4";
+  ctx.font = fontCss(44);
+  if ("letterSpacing" in ctx) ctx.letterSpacing = (state.font.ls * 44) + "px";
+  ctx.fillText(txt, c.width / 2, c.height / 2);
+}
+
+// ---------------------------------------------------------------------------
+// History + persistence
+// ---------------------------------------------------------------------------
+const hist = { stack: [], i: -1 };
+function snapshot() { return JSON.stringify({ ...state, tab: undefined }); }
+function commit() {
+  const snap = snapshot();
+  if (hist.stack[hist.i] !== snap) { hist.stack = hist.stack.slice(0, hist.i + 1); hist.stack.push(snap); if (hist.stack.length > 80) hist.stack.shift(); hist.i = hist.stack.length - 1; }
+  syncUI(); schedule(); saveSoon();
+}
+function restore(snap) { const tab = state.tab; state = Object.assign(freshState(), JSON.parse(snap)); state.tab = tab; tintCache.clear(); syncUI(); schedule(); saveSoon(); }
+function undo() { if (hist.i > 0) restore(hist.stack[--hist.i]); }
+function redo() { if (hist.i < hist.stack.length - 1) restore(hist.stack[++hist.i]); }
+$("undo").onclick = undo; $("redo").onclick = redo;
+document.addEventListener("keydown", e => {
+  if (e.target.closest?.("input, textarea, select")) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") { e.preventDefault(); selection = new Set(plateFor(state.layout).keys.map(k => k.id)); syncUI(); schedule(); }
+  else if (e.key === "Escape") { selection.clear(); syncUI(); schedule(); }
+  else if (e.key.startsWith("Arrow") && selection.size && curLayer()) {
+    e.preventDefault();
+    const st = e.shiftKey ? 1 : 0.1;
+    const dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? st : e.key === "ArrowDown" ? -st : 0;
+    materialize();
+    for (const id of selection) { const it = state.keys[id].items[activeLayer]; if (it) { it.x = +(it.x + dx).toFixed(2); it.y = +(it.y + dy).toFixed(2); } }
+    syncLayer(); schedule(); saveSoon(); clearTimeout(nudgeTimer); nudgeTimer = setTimeout(commit, 400);
+  }
+  else if ((e.key === "Delete" || e.key === "Backspace") && selection.size && curLayer()) { e.preventDefault(); deleteLayer(activeLayer); }
+});
+
+const LS_KEY = "digitakt-keycap-designer-v1";
+let saveTimer = 0;
+function saveSoon() { clearTimeout(saveTimer); saveTimer = setTimeout(saveLocal, 500); }
+function saveLocal() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ state, assets, selection: [...selection] })); $("storeNote").textContent = "Your work is kept in this browser automatically. Save a project file to keep a copy, including uploaded images and fonts."; }
+  catch {
+    try { localStorage.setItem(LS_KEY, JSON.stringify({ state, assets: { images: [], icons: assets.icons, fonts: [] }, selection: [...selection] })); } catch {}
+    $("storeNote").textContent = "Your uploaded images and fonts are too large to keep in this browser. Save a project file so you don't lose them.";
+  }
+}
+async function loadProject(data) {
+  state = Object.assign(freshState(), data.state || {});
+  state.font = Object.assign(freshState().font, state.font); state.art = Object.assign(freshState().art, state.art);
+  state.art.pattern = Object.assign(freshState().art.pattern, state.art.pattern); state.out = Object.assign(freshState().out, state.out);
+  if (!DEVICES[state.device]) state.device = "dt1";
+  state.keysBy = state.keysBy || {}; kindMap = null;
+  assets = Object.assign({ images: [], icons: [], fonts: [] }, data.assets || {});
+  for (const f of assets.fonts) await registerFont(f);
+  if (data.selection) selection = new Set(data.selection);
+  showTab(state.tab || "key");
+}
+
+// ---------------------------------------------------------------------------
+// Downloads
+// ---------------------------------------------------------------------------
+let downloadsApi;
+const dlReady = (window.claude?.use ? window.claude.use("downloads") : Promise.resolve(null)).then(d => (downloadsApi = d)).catch(() => (downloadsApi = null));
+const crcTable = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (const b of bytes) c = crcTable[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+async function pngWithDpi(canvas, dpi) {
+  const blob = await new Promise(r => canvas.toBlob(r, "image/png"));
+  if (!blob) throw new Error("The image is too large for this browser. Try a lower resolution.");
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  const ppm = Math.round(dpi / 0.0254);
+  const chunk = new Uint8Array(21), dv = new DataView(chunk.buffer);
+  dv.setUint32(0, 9); chunk.set([112, 72, 89, 115], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
+  dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+  const out = new Uint8Array(buf.length + 21);
+  out.set(buf.subarray(0, 33)); out.set(chunk, 33); out.set(buf.subarray(33), 54);
+  return new Blob([out], { type: "image/png" });
+}
+async function save(filename, data) {
+  await dlReady;
+  if (!downloadsApi) { // opened as a local file in a normal browser: plain download link
+    const blob = data instanceof Blob ? data : new Blob([data], { type: "application/json" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast(`Saved ${filename}`); return;
+  }
+  try { await downloadsApi.save({ filename, data }); toast(`Saved ${filename}`); }
+  catch (err) { if (err?.code !== "declined") toast(err?.code === "rate_limited" ? "A save is already waiting for your answer." : `Couldn't save ${filename}.`, true); }
+}
+const layoutSlug = () => { const d = DEV().slug; return ({ "dt-keys": `${d}-keys-plate`, "dt-full": `${d}-full-plate`, jig: `uv-jig-${d}` })[state.layout]; };
+// Wait until every icon used on the plate has loaded, so none is missing from an export
+async function preloadIcons() {
+  const ids = new Set();
+  for (const k of plateFor(state.layout).keys) for (const it of itemsOf(k.id)) if (it.type === "icon") ids.add(it.icon);
+  await Promise.all([...ids].map(id => {
+    const src = ICONS[id] ? svgUrl(ICONS[id]) : assets.icons.find(a => a.id === id)?.src;
+    if (!src) return null;
+    img(src); const im = imgCache.get(src);
+    return im.complete && im.naturalWidth ? null : new Promise(r => { im.addEventListener("load", r, { once: true }); im.addEventListener("error", r, { once: true }); setTimeout(r, 3000); });
+  }));
+}
+async function exportPng(kind) {
+  const dpi = state.out.dpi, s = dpi / 25.4;
+  const btns = ["dlPrint", "dlMask", "quickDl", "dlPreview", "dlGuides"].map($);
+  btns.forEach(b => b.disabled = true);
+  toast("Rendering…");
+  try {
+    await loadFont();
+    await preloadIcons();
+    await new Promise(r => setTimeout(r, 30));
+    let canvas, name;
+    if (kind === "preview") {
+      const view = state.view; state.view = "lit";
+      canvas = drawPreview(mk(10, 10), 2400); state.view = view;
+      name = `keycaps-${layoutSlug()}-backlit-preview.png`;
+      await save(name, await pngWithDpi(canvas, 150));
+    } else if (kind === "guides") {
+      ({ canvas } = renderPlate(s, { guidesOnly: true }));
+      name = `keycaps-${layoutSlug()}-alignment-guides-${dpi}dpi.png`;
+      await save(name, await pngWithDpi(canvas, dpi));
+    } else {
+      ({ canvas } = renderPlate(s, { bleed: state.out.bleed, knock: state.out.knock, lines: state.out.lines, mask: kind === "mask" }));
+      name = `keycaps-${layoutSlug()}-${kind === "mask" ? "white-ink-mask" : "print"}-${dpi}dpi.png`;
+      await save(name, await pngWithDpi(canvas, dpi));
+    }
+  } catch (err) { toast(err.message || "Rendering failed. Try a lower resolution.", true); }
+  finally { btns.forEach(b => b.disabled = false); }
+}
+// One cap as its own image: flat top + bleed, as the cap sits on the device (never turned)
+function renderCap(k, s, region, mask) {
+  const key = { ...k, kind: k.cap || k.kind, turn: 0, cap: undefined };
+  const c = renderKey(key, s, state.out.bleed, region, state.out.knock), ctx = c.getContext("2d");
+  if (mask) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalCompositeOperation = "source-in"; ctx.fillStyle = "#000"; ctx.fillRect(0, 0, c.width, c.height); }
+  return c;
+}
+// Minimal ZIP (stored, no compression; PNGs are already compressed)
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), crc = crc32(f.data), n = f.data.length;
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, 0, true); lh.setUint16(12, 33, true); lh.setUint32(14, crc, true); lh.setUint32(18, n, true); lh.setUint32(22, n, true);
+    lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, 0, true); ch.setUint16(14, 33, true); ch.setUint32(16, crc, true); ch.setUint32(20, n, true); ch.setUint32(24, n, true);
+    ch.setUint16(28, name.length, true); ch.setUint32(42, off, true);
+    parts.push(lh.buffer, name, f.data); central.push(ch.buffer, name);
+    off += 30 + name.length + n;
+  }
+  const cdSize = central.reduce((a, b) => a + b.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}
+async function exportEach() {
+  const dpi = state.out.dpi, s = dpi / 25.4;
+  let keys = plateFor("dt-keys").keys;
+  if (state.out.eachSel) keys = keys.filter(k => selection.has(k.id));
+  if (!keys.length) { toast(state.out.eachSel ? "Select at least one keycap first." : "There are no keycaps to export.", true); return; }
+  const btns = ["dlEach", "quickDl"].map($);
+  btns.forEach(b => b.disabled = true);
+  toast("Rendering…");
+  try {
+    await loadFont(); await preloadIcons(); await new Promise(r => setTimeout(r, 30));
+    const region = regionFor(s, state.out.bleed), files = [];
+    const safe = v => v.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "cap";
+    for (const [i, k] of keys.entries()) {
+      const base = `${String(i + 1).padStart(2, "0")}-${safe(k.id)}-${safe(KIND_LABEL[k.cap || k.kind] || k.kind)}`;
+      files.push({ name: `${base}-${dpi}dpi.png`, data: new Uint8Array(await (await pngWithDpi(renderCap(k, s, region, false), dpi)).arrayBuffer()) });
+      if (state.out.eachMask) files.push({ name: `${base}-white-ink-mask-${dpi}dpi.png`, data: new Uint8Array(await (await pngWithDpi(renderCap(k, s, region, true), dpi)).arrayBuffer()) });
+    }
+    if (files.length === 1) await save(`keycap-${DEV().slug}-${files[0].name}`, new Blob([files[0].data], { type: "image/png" }));
+    else await save(`keycaps-${DEV().slug}-${keys.length}-caps-${dpi}dpi.zip`, zipStore(files));
+  } catch (err) { toast(err.message || "Rendering failed. Try a lower resolution.", true); }
+  finally { btns.forEach(b => b.disabled = false); }
+}
+$("dlEach").onclick = exportEach;
+$("dlPrint").onclick = () => exportPng("print");
+$("quickDl").onclick = () => DEV().custom ? exportEach() : exportPng("print");
+$("dlMask").onclick = () => exportPng("mask");
+$("dlPreview").onclick = () => exportPng("preview");
+$("dlGuides").onclick = () => exportPng("guides");
+$("saveProj").onclick = () => save("keycap-project.json", JSON.stringify({ app: "digitakt-keycap-designer", v: 1, state, assets, selection: [...selection] }));
+$("openProj").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  try { const data = JSON.parse(await readAs(f, "readAsText")); if (!data.state) throw 0; await loadProject(data); hist.stack = []; hist.i = -1; commit(); toast(`Opened ${f.name}`); }
+  catch { toast(`${f.name} isn't a keycap project file.`, true); }
+};
+
+let toastTimer = 0;
+function toast(msg, err) { const t = $("toast"); t.textContent = msg; t.className = "toast" + (err ? " err" : ""); t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, err ? 5000 : 2200); }
+
+// ---------------------------------------------------------------------------
+// Boot
+// ---------------------------------------------------------------------------
+(async () => {
+  try { const raw = localStorage.getItem(LS_KEY); if (raw) await loadProject(JSON.parse(raw)); } catch {}
+  showTab(state.tab || "key");
+  commit();
+  loadFont().then(schedule);
+  document.fonts.ready.then(schedule);
+  new ResizeObserver(schedule).observe(cv.parentElement);
+})();
+</script>
