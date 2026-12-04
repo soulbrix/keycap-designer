@@ -232,6 +232,13 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
             <button class="btn small" id="resetKeys">Reset to default</button>
           </div>
         </div>
+        <div class="group" id="trigOutlineGroup">
+          <h3>Trig key outline</h3>
+          <div class="seg" role="group" id="outlineSeg"><button data-ol="none">None</button><button data-ol="beat">1, 5, 9, 13</button><button data-ol="all">All trig keys</button></div>
+          <div class="field"><label for="ol-w">Line width</label><input type="range" id="ol-w" min="0.2" max="1.2" step="0.05"><output id="o-olw"></output></div>
+          <div class="field"><label for="ol-in">Distance from edge</label><input type="range" id="ol-in" min="0" max="2.5" step="0.05"><output id="o-olin"></output></div>
+          <p class="note" style="margin:0">Draws a line around the edge of the Sequencer caps, like the beat keys on the real device. It uses the same ink as the text.</p>
+        </div>
       </div>
 
       <!-- ARTWORK -->
@@ -288,13 +295,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
           <div class="field"><label for="t-ls">Letter spacing</label><input type="range" id="t-ls" min="-0.1" max="0.5" step="0.01"><output id="o-tls"></output></div>
           <div class="field"><label for="t-lh">Line spacing</label><input type="range" id="t-lh" min="0.8" max="1.8" step="0.05"><output id="o-tlh"></output></div>
           <div class="field"><label for="t-stroke">Thicken</label><input type="range" id="t-stroke" min="0" max="0.3" step="0.01"><output id="o-tstroke"></output></div>
-        </div>
-        <div class="group">
-          <h3>Trig key outline</h3>
-          <div class="seg" role="group" id="outlineSeg"><button data-ol="none">None</button><button data-ol="beat">1, 5, 9, 13</button><button data-ol="all">All trig keys</button></div>
-          <div class="field"><label for="ol-w">Line width</label><input type="range" id="ol-w" min="0.2" max="1.2" step="0.05"><output id="o-olw"></output></div>
-          <div class="field"><label for="ol-in">Distance from edge</label><input type="range" id="ol-in" min="0" max="2.5" step="0.05"><output id="o-olin"></output></div>
-          <p class="note" style="margin:0">Draws a line around the edge of the Sequencer caps, like the beat keys on the real device. It uses the same ink as the text.</p>
         </div>
         <div class="group">
           <h3>Preview text</h3>
@@ -1225,6 +1225,7 @@ function syncUI() {
   $("plateInfo").textContent = P.name;
   $("device").value = state.device || "dt1";
   $("lay-dt-full").hidden = !!DEV().custom;
+  $("trigOutlineGroup").hidden = !!DEV().custom;
   const custom = !!DEV().custom;
   $("capsGroup").hidden = !custom; $("chipTrig").hidden = custom; $("chipSeq").hidden = !custom;
   $("lay-dt-keys").textContent = custom ? "Caps sheet" : "Keys plate";
