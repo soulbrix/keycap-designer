@@ -1428,6 +1428,8 @@ async function loadProject(data) {
   state = Object.assign(freshState(), data.state || {});
   state.font = Object.assign(freshState().font, state.font); state.art = Object.assign(freshState().art, state.art);
   state.art.pattern = Object.assign(freshState().art.pattern, state.art.pattern); state.out = Object.assign(freshState().out, state.out);
+  // Bleed, resolution and outline controls are hidden for now, so saved projects use the defaults
+  Object.assign(state.out, { bleed: 1.6, dpi: 600, lines: false });
   if (!DEVICES[state.device]) state.device = "dt1";
   state.keysBy = state.keysBy || {}; kindMap = null;
   assets = Object.assign({ images: [], icons: [], fonts: [] }, data.assets || {});
