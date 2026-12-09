@@ -34,8 +34,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 header.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; min-width: 0; }
 .brand h1 { font: 600 15px/1.2 var(--f-display); letter-spacing: .02em; margin: 0; padding-left: 14px; border-left: 1px solid var(--line); }
-.swatches { display: inline-flex; gap: 2px; margin-right: 6px; vertical-align: -1px; }
-.swatches i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.presets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.preset { display: flex; flex-direction: column; gap: 7px; align-items: stretch; text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); padding: 9px; cursor: pointer; }
+.preset:hover { border-color: #4a4a4a; }
+.preset:focus-visible { outline: 2px solid var(--sel); outline-offset: 1px; }
+.preset b { font-weight: 600; font-size: 13px; }
+.preset small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.preset .strip { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.preset .strip i { aspect-ratio: 1; border-radius: 3px; display: grid; place-items: center; font: 600 7.5px/1 var(--f-ui); font-style: normal; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .brand .logo { height: 34px; width: auto; display: block; align-self: center; }
 .brand small { color: var(--muted); font: 12px var(--f-mono); }
 .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 2px; }
@@ -57,7 +63,7 @@ header.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px
 
 .rack { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
 @media (max-width: 960px) { .rack { position: static; max-height: none; } }
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--line); }
+.tabs { display: grid; grid-template-columns: repeat(5, 1fr); border-bottom: 1px solid var(--line); }
 .tabs button { background: none; border: 0; padding: 11px 4px 10px; cursor: pointer; color: var(--muted); font-weight: 500; border-bottom: 2px solid transparent; }
 .tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
 .pane { padding: 14px 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
@@ -161,6 +167,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
     <aside class="rack">
       <div class="tabs" role="tablist">
         <button role="tab" id="tab-key" aria-controls="pane-key">Keys</button>
+        <button role="tab" id="tab-pre" aria-controls="pane-pre">Presets</button>
         <button role="tab" id="tab-art" aria-controls="pane-art">Artwork</button>
         <button role="tab" id="tab-type" aria-controls="pane-type">Type</button>
         <button role="tab" id="tab-out" aria-controls="pane-out">Export</button>
@@ -237,20 +244,22 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
             <button class="btn small" id="resetKeys">Reset to default</button>
           </div>
         </div>
-        <div class="group" id="presetGroup">
-          <h3>Colour presets</h3>
-          <div class="row" style="gap:6px;flex-wrap:wrap">
-            <button class="btn small" data-preset="vintage"><span class="swatches"><i style="background:#d2322d"></i><i style="background:#ef7d22"></i><i style="background:#f3c623"></i><i style="background:#efe8d8"></i></span>Vintage drum machine</button>
-            <button class="btn small" data-preset="clear">Clear colours</button>
-          </div>
-          <p class="note" style="margin:0">Vintage drum machine colours the Sequencer caps in groups of four: red, orange, yellow and cream, and prints their numbers in dark ink so they read on every colour. Clear colours puts the Sequencer caps back on the plate design.</p>
-        </div>
         <div class="group" id="trigOutlineGroup">
           <h3>Trig key outline</h3>
           <div class="seg" role="group" id="outlineSeg"><button data-ol="none">None</button><button data-ol="beat">1, 5, 9, 13</button><button data-ol="all">All trig keys</button></div>
           <div class="field"><label for="ol-w">Line width</label><input type="range" id="ol-w" min="0.2" max="1.2" step="0.05"><output id="o-olw"></output></div>
           <div class="field"><label for="ol-in">Distance from edge</label><input type="range" id="ol-in" min="0" max="2.5" step="0.05"><output id="o-olin"></output></div>
           <p class="note" style="margin:0">Draws a line around the edge of the Sequencer caps, like the beat keys on the real device. It uses the same ink as the text.</p>
+        </div>
+      </div>
+
+      <!-- PRESETS -->
+      <div class="pane" role="tabpanel" id="pane-pre" hidden>
+        <div class="group">
+          <h3>Sequencer cap presets</h3>
+          <p class="note" style="margin:0">Each preset colours the 16 Sequencer caps and sets a text colour that reads on them. Other keys keep their design. In Individual keycaps mode the Sequencer caps are coloured in the order you added them.</p>
+          <div class="presets" id="presetList"></div>
+          <div class="row"><button class="btn small" id="presetClear">Clear colours</button><span class="note">Puts the Sequencer caps back on the plate design.</span></div>
         </div>
       </div>
 
@@ -1164,24 +1173,52 @@ $("k-art").onchange = e => setKeys({ art: e.target.value });
 $("t-font").onchange = e => { state.font.family = e.target.value; loadFont().then(schedule); commit(); };
 syncers.push(bindRange("ol-w", "o-olw", () => state.trigOutline.w, v => state.trigOutline.w = v, v => v.toFixed(2) + " mm"));
 syncers.push(bindRange("ol-in", "o-olin", () => state.trigOutline.inset, v => state.trigOutline.inset = v, v => v.toFixed(2) + " mm"));
-// Colour presets for the Sequencer caps, in groups of four (trig order, or cap order for individual caps)
-const PRESETS = { vintage: { colors: ["#d2322d", "#ef7d22", "#f3c623", "#efe8d8"], ink: "#1b1b1b" } };
+// Presets for the Sequencer caps. step is 0-15 (trig order; cap order for individual caps).
+// Each returns [cap colour, text colour]; a missing text colour is picked for contrast.
+const lum = hex => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => { v /= 255; return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+const inkFor = hex => lum(hex) > .28 ? "#151515" : "#f5f5f5";
+const hsl = (h, s, l) => { s /= 100; l /= 100; const f = n => { const k = (n + h / 30) % 12, c = l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, "0"); }; return "#" + f(0) + f(8) + f(4); };
+const mix = (a, b, t) => "#" + [0, 2, 4].map(i => Math.round(parseInt(a.substr(1 + i, 2), 16) * (1 - t) + parseInt(b.substr(1 + i, 2), 16) * t).toString(16).padStart(2, "0")).join("");
+const beat = i => i % 4 === 0;
+const PRESETS = [
+  { id: "vintage", name: "Vintage drum machine", note: "Red, orange, yellow and cream in groups of four, like classic step sequencers.", step: i => [["#d2322d", "#ef7d22", "#f3c623", "#efe8d8"][i >> 2], "#1b1b1b"] },
+  { id: "silver", name: "Silver groovebox", note: "Light grey caps with orange on each beat.", step: i => beat(i) ? ["#ef7d22", "#1b1b1b"] : ["#c9cbcd", "#1b1b1b"] },
+  { id: "meter", name: "Level meter", note: "Green, then yellow, then red, like a VU or LED meter.", step: i => [i < 10 ? "#2fbf62" : i < 13 ? "#f3c623" : "#e0393e", "#111111"] },
+  { id: "keyboard", name: "Keyboard mode", note: "Bottom row as white keys, top row as black keys, matching the chromatic keyboard layout.", step: i => i >= 8 ? ["#f4f3ee", "#151515"] : [1, 2, 4, 5, 6].includes(i) ? ["#161616", "#f5f5f5"] : ["#55575b", "#c9cacc"] },
+  { id: "rainbow", name: "Rainbow steps", note: "One hue per step around the colour wheel.", step: i => { const c = hsl(i * 22.5, 78, 55); return [c, inkFor(c)]; } },
+  { id: "synthwave", name: "Synthwave", note: "Neon pink fading to cyan across the 16 steps.", step: i => { const c = mix("#ff2fa8", "#22d3f5", i / 15); return [c, "#14061f"]; } },
+  { id: "mono", name: "Black & white", note: "Black caps with white numbers; beat keys inverted.", step: i => beat(i) ? ["#f2f2f2", "#111111"] : ["#141414", "#f2f2f2"] },
+  { id: "grooveprints", name: "GroovePrints", note: "Black caps with the GroovePrints green on each beat.", step: i => beat(i) ? ["#00dc5a", "#04140a"] : ["#0e0e0e", "#f2f2f2"] },
+  { id: "pastel", name: "Pastel", note: "Soft pink, peach, mint and periwinkle in groups of four.", step: i => [["#f6b3c0", "#ffd6a5", "#b9e3d3", "#b8c8f4"][i >> 2], "#262626"] },
+  { id: "tape", name: "Tape deck", note: "Warm browns, tan, cream and burnt orange from 70s hi-fi.", step: i => { const c = ["#6b4a33", "#c49a6c", "#efe2c8", "#d9682b"][i >> 2]; return [c, inkFor(c)]; } },
+  { id: "console", name: "Mixing desk", note: "Grey caps with a colour per group, like channel strip knobs.", step: i => beat(i) ? [["#d83a3a", "#2f7fd8", "#2fae5d", "#f0c330"][i >> 2], "#111111"] : ["#8c9096", "#111111"] },
+  { id: "ocean", name: "Deep blue", note: "Navy to aqua across the steps.", step: i => { const c = mix("#0d2a5c", "#45c9d6", i / 15); return [c, inkFor(c)]; } },
+];
 function seqCapsInOrder() {
   const P = plateFor(state.layout);
   const seq = P.keys.filter(k => (k.cap || k.kind) === "Sequencer").map(k => k.id);
   const n = id => { const m = /(\d+)$/.exec(id); return m ? +m[1] : 0; };
   return [...new Set(seq)].sort((a, b) => n(a) - n(b));
 }
-document.querySelectorAll("[data-preset]").forEach(b => b.onclick = () => {
-  const P = PRESETS[b.dataset.preset], ids = seqCapsInOrder();
+function applyPreset(P) {
+  const ids = seqCapsInOrder();
   ids.forEach((id, i) => {
     const K = state.keys[id] = state.keys[id] || {};
-    if (P) { K.art = "solid"; K.color = P.colors[Math.floor(i / 4) % P.colors.length]; K.ink = P.ink; }
+    if (P) { const [c, ink] = P.step(i % 16); K.art = "solid"; K.color = c; K.ink = ink || inkFor(c); }
     else { delete K.art; delete K.color; delete K.ink; }
   });
   syncUI(); commit();
-  toast(P ? "Vintage drum machine colours applied to " + ids.length + " Sequencer caps" : "Sequencer caps back on the plate design");
-});
+  toast(P ? `${P.name} applied to ${ids.length} Sequencer cap${ids.length === 1 ? "" : "s"}` : "Sequencer caps back on the plate design");
+}
+for (const P of PRESETS) {
+  const b = document.createElement("button"); b.className = "preset"; b.dataset.preset = P.id;
+  const name = document.createElement("b"); name.textContent = P.name;
+  const strip = document.createElement("span"); strip.className = "strip";
+  for (let i = 0; i < 16; i++) { const [c, ink] = P.step(i), sw = document.createElement("i"); sw.style.background = c; sw.style.color = ink || inkFor(c); sw.textContent = i + 1; strip.append(sw); }
+  const note = document.createElement("small"); note.textContent = P.note;
+  b.append(name, strip, note); b.onclick = () => applyPreset(P); $("presetList").append(b);
+}
+$("presetClear").onclick = () => applyPreset(null);
 segBind("outlineSeg", "ol", v => { state.trigOutline.keys = v; commit(); });
 $("t-upper").onchange = e => { state.font.upper = e.target.checked; commit(); };
 $("o-knock").onchange = e => { state.out.knock = e.target.checked; commit(); };
@@ -1242,9 +1279,9 @@ $("resetKeys").onclick = () => { for (const i of selection) delete state.keys[i]
 
 function showTab(t) {
   state.tab = t;
-  for (const n of ["key", "art", "type", "out"]) { $("tab-" + n).setAttribute("aria-selected", n === t); $("pane-" + n).hidden = n !== t; }
+  for (const n of ["key", "pre", "art", "type", "out"]) { $("tab-" + n).setAttribute("aria-selected", n === t); $("pane-" + n).hidden = n !== t; }
 }
-for (const n of ["key", "art", "type", "out"]) $("tab-" + n).onclick = () => { showTab(n); saveSoon(); };
+for (const n of ["key", "pre", "art", "type", "out"]) $("tab-" + n).onclick = () => { showTab(n); saveSoon(); };
 
 function pressed(containerSel, attr, value) {
   document.querySelectorAll(containerSel + " button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset[attr]) === String(value)));
