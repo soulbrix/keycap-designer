@@ -256,9 +256,16 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
 
       <!-- PRESETS -->
       <div class="pane" role="tabpanel" id="pane-pre" hidden>
+        <div class="group" id="coverGroup">
+          <h3>Backlight</h3>
+          <p class="note" style="margin:0">The keys are lit from inside, so part of every coloured cap is left unprinted for the light to come through. This applies to keys coloured by a preset or a solid colour.</p>
+          <div class="seg" role="group" id="coverSeg"><button data-cv="full">Clear labels</button><button data-cv="frame">Colour frame</button><button data-cv="band">Colour band</button></div>
+          <div class="field" id="coverSizeRow"><label for="coverSize" id="coverSizeLabel">Frame width</label><input type="range" id="coverSize" min="0.6" max="5" step="0.1"><output id="o-coverSize"></output></div>
+          <p class="note" style="margin:0" id="coverNote"></p>
+        </div>
         <div class="group">
           <h3>Trig key presets</h3>
-          <p class="note" style="margin:0">Each preset colours the trig keys 1 to 16 and sets a text colour that reads on them, whatever their cap size (Sequencer caps on the Digitakts, Medium caps on the Digitones). Other keys keep their design. In Individual keycaps mode the Sequencer caps are coloured in the order you added them.</p>
+          <p class="note" style="margin:0">Each preset colours the trig keys 1 to 16, whatever their cap size (Sequencer caps on the Digitakts, Medium caps on the Digitones). Other keys keep their design. In Individual keycaps mode the Sequencer caps are coloured in the order you added them.</p>
           <div class="presets" id="presetList"></div>
           <div class="row"><button class="btn small" id="presetClear">Clear colours</button><span class="note">Puts the trig keys back on the plate design.</span></div>
         </div>
@@ -552,6 +559,7 @@ function freshState() {
     v: 2, device: "dt1", keysBy: {}, custom: [{ id: "Cap 1", kind: "Sequencer" }], customN: 1, layout: "dt-keys", view: "design", glow: "#ff9e3d", outlines: true, bleedArt: true, guides: true, grid: false, tab: "key",
     trigOutline: { keys: "none", w: 0.4, inset: 0.6 },
     trigLabels: { mode: "number", set: "drums", corner: "tr", size: 50 },
+    cover: { style: "full", size: 2 }, // how much of each cap is coloured; the rest stays clear for the backlight
     font: { family: "Inter", weight: 700, upper: false, scale: 100, ls: 0.02, lh: 1.1, stroke: 0 },
     art: { source: "pattern", mode: "span", zoom: 100, ox: 0, oy: 0, bg: "#14161b",
            pattern: { type: "gradient", a: "#1c2a4f", b: "#7b2d5b", scale: 6, angle: 25 } },
@@ -879,6 +887,15 @@ function renderKeyBg(k, s, bleed, region) {
     const sx = (k.dev.x - wmm / 2 + region.pad) * s, sy = (SPAN.H - k.dev.y - hmm / 2 + region.pad) * s;
     ctx.drawImage(region.canvas, sx, sy, W, H, 0, 0, W, H);
   } else drawSource(ctx, K.art === "inherit" ? state.art.source : K.art, W, H, s);
+  // Leave part of the cap unprinted so the backlight shows through
+  const C = state.cover;
+  if (C && C.style !== "full" && K.art === "solid") { // only keys with a solid colour (presets or picked by hand)
+    ctx.save(); ctx.globalCompositeOperation = "destination-out"; ctx.fillStyle = "#000";
+    const e = (bleed + C.size) * s;
+    if (C.style === "frame") { rr(ctx, e, e, W - 2 * e, H - 2 * e, Math.max(0, tr - C.size) * s); ctx.fill(); }
+    else if (C.style === "band") ctx.fillRect(0, 0, W, H - e);
+    ctx.restore();
+  }
   return c;
 }
 // Trig key label sets, steps 1-16
@@ -905,7 +922,11 @@ function paintContent(ctx, k, s, knock, bounds) {
   const outline = O && m && (O.keys === "all" || (O.keys === "beat" && m[1] % 4 === 1));
   if (!items.length && !extra.length && !outline) return;
   ctx.save();
-  const kInk = ks(k.id).ink; // a key's own text colour always prints, even when text is otherwise left unprinted
+  // Full colour: text is left clear (or printed in the key's own text colour if set).
+  // Frame or band: the middle of the cap is clear, so text is printed, in the cap's colour.
+  const KK = ks(k.id), framed = state.cover && state.cover.style !== "full" && KK.art === "solid";
+  // light colours get a darker shade of themselves so the label reads on the clear cap
+  const kInk = KK.ink || (framed ? (lum(KK.color) > .35 ? mix(KK.color, "#000000", .55) : KK.color) : null);
   if (kInk) knock = false;
   ctx.globalCompositeOperation = knock ? "destination-out" : "source-over";
   const ink = kInk || (knock ? "#000" : state.out.ink);
@@ -1316,7 +1337,7 @@ function applyPreset(P) {
   const ids = seqCapsInOrder();
   ids.forEach((id, i) => {
     const K = state.keys[id] = state.keys[id] || {};
-    if (P) { const [c, ink] = P.step(i % 16); K.art = "solid"; K.color = c; K.ink = ink || inkFor(c); }
+    if (P) { const [c] = P.step(i % 16); K.art = "solid"; K.color = c; delete K.ink; } // labels stay clear for the backlight
     else { delete K.art; delete K.color; delete K.ink; }
   });
   syncUI(); commit();
@@ -1327,7 +1348,7 @@ for (const P of PRESETS) {
   const b = document.createElement("button"); b.className = "preset"; b.dataset.preset = P.id;
   const name = document.createElement("b"); name.textContent = P.name;
   const strip = document.createElement("span"); strip.className = "strip";
-  for (let i = 0; i < 16; i++) { const [c, ink] = P.step(i), sw = document.createElement("i"); sw.style.background = c; sw.style.color = ink || inkFor(c); sw.textContent = i + 1; strip.append(sw); }
+  for (let i = 0; i < 16; i++) { const [c, ink] = P.step(i), sw = document.createElement("i"); sw.style.background = c; sw.style.color = "#fff"; sw.style.textShadow = "0 0 3px rgba(0,0,0,.6)"; sw.textContent = i + 1; strip.append(sw); }
   const note = document.createElement("small"); note.textContent = P.note;
   b.append(name, strip, note); b.onclick = () => applyPreset(P); $("presetList").append(b);
 }
@@ -1370,7 +1391,7 @@ function applyPlatePreset(P) {
     const K = state.keys[k.id] = state.keys[k.id] || {};
     if (!P) { delete K.art; delete K.color; delete K.ink; continue; }
     const m = /^Trig (\d+)$/.exec(k.id), [c, ink] = P.f(roleOf(k), m ? m[1] - 1 : 0, Math.max(0, Math.min(1, k.x / plate.W)));
-    K.art = "solid"; K.color = c; K.ink = ink || inkFor(c);
+    K.art = "solid"; K.color = c; delete K.ink;
   }
   syncUI(); commit();
   toast(P ? `${P.name} applied to the whole plate` : "Every key back on the plate design");
@@ -1403,6 +1424,8 @@ function buildPlatePresets() {
 }
 var thumbDev = null;
 $("plateClear").onclick = () => applyPlatePreset(null);
+segBind("coverSeg", "cv", v => { state.cover.style = v; syncUI(); commit(); });
+syncers.push(bindRange("coverSize", "o-coverSize", () => state.cover.size, v => state.cover.size = v, v => v.toFixed(1) + " mm"));
 segBind("labelModeSeg", "lm", v => { state.trigLabels.mode = v; syncUI(); commit(); });
 segBind("labelCornerSeg", "lc", v => { state.trigLabels.corner = v; syncUI(); commit(); });
 $("labelSet").onchange = e => { state.trigLabels.set = e.target.value; syncUI(); commit(); };
@@ -1549,6 +1572,8 @@ function syncUI() {
   fillSelect($("t-font"), [...FONTS.map(f => [f, f]), ...assets.fonts.map(f => [f.id, f.name + " (uploaded)"])], state.font.family);
   pressed("#weightSeg", "w", state.font.weight);
   pressed("#outlineSeg", "ol", state.trigOutline.keys);
+  { const C = state.cover; pressed("#coverSeg", "cv", C.style); $("coverSizeRow").hidden = C.style === "full"; $("coverSizeLabel").textContent = C.style === "band" ? "Band height" : "Frame width";
+    $("coverNote").textContent = { full: "The cap is coloured all over; numbers, labels and icons are left clear, so they light up.", frame: "Only a frame around the edge is coloured. The middle is clear and lights up, with the label printed in the key's colour.", band: "Only a band along the bottom is coloured. The rest is clear and lights up, with the label printed in the key's colour." }[C.style]; }
   { const L = state.trigLabels; pressed("#labelModeSeg", "lm", L.mode); pressed("#labelCornerSeg", "lc", L.corner); $("labelSet").value = L.set;
     $("labelSetRow").hidden = L.mode === "number"; $("labelCornerRow").hidden = $("labelSizeRow").hidden = L.mode !== "corner"; $("labelNote").hidden = L.mode === "number" || L.set !== "notes";
     $("labelGroup").hidden = $("platePresetGroup").hidden = !!DEV().custom;
@@ -1713,7 +1738,7 @@ function saveLocal() {
 }
 async function loadProject(data) {
   state = Object.assign(freshState(), data.state || {});
-  state.font = Object.assign(freshState().font, state.font); state.trigOutline = Object.assign(freshState().trigOutline, state.trigOutline); state.trigLabels = Object.assign(freshState().trigLabels, state.trigLabels); state.art = Object.assign(freshState().art, state.art);
+  state.font = Object.assign(freshState().font, state.font); state.trigOutline = Object.assign(freshState().trigOutline, state.trigOutline); state.trigLabels = Object.assign(freshState().trigLabels, state.trigLabels); state.cover = Object.assign(freshState().cover, state.cover); state.art = Object.assign(freshState().art, state.art);
   state.art.pattern = Object.assign(freshState().art.pattern, state.art.pattern); state.out = Object.assign(freshState().out, state.out);
   // Bleed, resolution and outline controls are hidden for now, so saved projects use the defaults
   Object.assign(state.out, { bleed: 1.6, dpi: 600, lines: false });
