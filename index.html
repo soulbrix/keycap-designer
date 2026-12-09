@@ -249,7 +249,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
           <div class="seg" role="group" id="outlineSeg"><button data-ol="none">None</button><button data-ol="beat">1, 5, 9, 13</button><button data-ol="all">All trig keys</button></div>
           <div class="field"><label for="ol-w">Line width</label><input type="range" id="ol-w" min="0.2" max="1.2" step="0.05"><output id="o-olw"></output></div>
           <div class="field"><label for="ol-in">Distance from edge</label><input type="range" id="ol-in" min="0" max="2.5" step="0.05"><output id="o-olin"></output></div>
-          <p class="note" style="margin:0">Draws a line around the edge of the Sequencer caps, like the beat keys on the real device. It uses the same ink as the text.</p>
+          <p class="note" style="margin:0">Draws a line around the edge of the trig keys, like the beat keys on the real device. It uses the same ink as the text.</p>
         </div>
       </div>
 
@@ -257,9 +257,9 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
       <div class="pane" role="tabpanel" id="pane-pre" hidden>
         <div class="group">
           <h3>Sequencer cap presets</h3>
-          <p class="note" style="margin:0">Each preset colours the 16 Sequencer caps and sets a text colour that reads on them. Other keys keep their design. In Individual keycaps mode the Sequencer caps are coloured in the order you added them.</p>
+          <p class="note" style="margin:0">Each preset colours the trig keys 1 to 16 and sets a text colour that reads on them, whatever their cap size (Sequencer caps on the Digitakts, Medium caps on the Digitones). Other keys keep their design. In Individual keycaps mode the Sequencer caps are coloured in the order you added them.</p>
           <div class="presets" id="presetList"></div>
-          <div class="row"><button class="btn small" id="presetClear">Clear colours</button><span class="note">Puts the Sequencer caps back on the plate design.</span></div>
+          <div class="row"><button class="btn small" id="presetClear">Clear colours</button><span class="note">Puts the trig keys back on the plate design.</span></div>
         </div>
       </div>
 
@@ -793,7 +793,7 @@ function renderKeyBg(k, s, bleed, region) {
 // Text and icons with ctx's origin at the cap centre: knocked out (transparent) or inked
 function paintContent(ctx, k, s, knock, bounds) {
   const items = itemsOf(k.id), O = state.trigOutline, m = /^Trig (\d+)$/.exec(k.id);
-  const outline = O && m && (k.cap || k.kind) === "Sequencer" && (O.keys === "all" || (O.keys === "beat" && m[1] % 4 === 1));
+  const outline = O && m && (O.keys === "all" || (O.keys === "beat" && m[1] % 4 === 1));
   if (!items.length && !outline) return;
   ctx.save();
   const kInk = ks(k.id).ink; // a key's own text colour always prints, even when text is otherwise left unprinted
@@ -802,7 +802,7 @@ function paintContent(ctx, k, s, knock, bounds) {
   const ink = kInk || (knock ? "#000" : state.out.ink);
   ctx.fillStyle = ink; ctx.strokeStyle = ink;
   if (outline) { // a rounded line just inside the print area
-    const [, , , tw, th, tr] = CAPS.Sequencer, d = O.inset + O.w / 2;
+    const [, , , tw, th, tr] = CAPS[k.kind], d = O.inset + O.w / 2;
     ctx.save(); ctx.lineWidth = O.w * s; rr(ctx, (-tw / 2 + d) * s, (-th / 2 + d) * s, (tw - 2 * d) * s, (th - 2 * d) * s, Math.max(0, tr - d) * s); ctx.stroke(); ctx.restore();
   }
   ctx.rotate((ks(k.id).rot + (k.turn || 0)) * Math.PI / 180);
@@ -1194,9 +1194,11 @@ const PRESETS = [
   { id: "console", name: "Mixing desk", note: "Grey caps with a colour per group, like channel strip knobs.", step: i => beat(i) ? [["#d83a3a", "#2f7fd8", "#2fae5d", "#f0c330"][i >> 2], "#111111"] : ["#8c9096", "#111111"] },
   { id: "ocean", name: "Deep blue", note: "Navy to aqua across the steps.", step: i => { const c = mix("#0d2a5c", "#45c9d6", i / 15); return [c, inkFor(c)]; } },
 ];
+// Full layouts: trig keys 1-16, whatever their cap size (the Digitones use turned Medium caps).
+// Individual keycaps: the Sequencer caps, in the order they were added.
 function seqCapsInOrder() {
   const P = plateFor(state.layout);
-  const seq = P.keys.filter(k => (k.cap || k.kind) === "Sequencer").map(k => k.id);
+  const seq = P.keys.filter(k => DEV().custom ? (k.cap || k.kind) === "Sequencer" : /^Trig \d+$/.test(k.id)).map(k => k.id);
   const n = id => { const m = /(\d+)$/.exec(id); return m ? +m[1] : 0; };
   return [...new Set(seq)].sort((a, b) => n(a) - n(b));
 }
@@ -1208,7 +1210,8 @@ function applyPreset(P) {
     else { delete K.art; delete K.color; delete K.ink; }
   });
   syncUI(); commit();
-  toast(P ? `${P.name} applied to ${ids.length} Sequencer cap${ids.length === 1 ? "" : "s"}` : "Sequencer caps back on the plate design");
+  const what = DEV().custom ? "Sequencer cap" : "trig key";
+  toast(P ? `${P.name} applied to ${ids.length} ${what}${ids.length === 1 ? "" : "s"}` : `${what[0].toUpperCase() + what.slice(1)}s back on the plate design`);
 }
 for (const P of PRESETS) {
   const b = document.createElement("button"); b.className = "preset"; b.dataset.preset = P.id;
