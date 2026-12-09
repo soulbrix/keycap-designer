@@ -41,6 +41,7 @@ header.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px
 .preset b { font-weight: 600; font-size: 13px; }
 .preset small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
 .preset .strip { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.preset .plate-mini { display: block; width: 100%; height: auto; border-radius: 4px; }
 .preset .strip i { aspect-ratio: 1; border-radius: 3px; display: grid; place-items: center; font: 600 7.5px/1 var(--f-ui); font-style: normal; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .brand .logo { height: 34px; width: auto; display: block; align-self: center; }
 .brand small { color: var(--muted); font: 12px var(--f-mono); }
@@ -256,10 +257,26 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
       <!-- PRESETS -->
       <div class="pane" role="tabpanel" id="pane-pre" hidden>
         <div class="group">
-          <h3>Sequencer cap presets</h3>
+          <h3>Trig key presets</h3>
           <p class="note" style="margin:0">Each preset colours the trig keys 1 to 16 and sets a text colour that reads on them, whatever their cap size (Sequencer caps on the Digitakts, Medium caps on the Digitones). Other keys keep their design. In Individual keycaps mode the Sequencer caps are coloured in the order you added them.</p>
           <div class="presets" id="presetList"></div>
           <div class="row"><button class="btn small" id="presetClear">Clear colours</button><span class="note">Puts the trig keys back on the plate design.</span></div>
+        </div>
+        <div class="group" id="labelGroup">
+          <h3>Trig key labels</h3>
+          <div class="seg" role="group" id="labelModeSeg"><button data-lm="number">Number only</button><button data-lm="corner">Number + corner</button><button data-lm="replace">Label only</button></div>
+          <div class="field two" id="labelSetRow"><label for="labelSet">Labels</label><select id="labelSet">
+            <option value="drums">Drum names (BD, SD, CH…)</option><option value="notes">Note names (keyboard layout)</option><option value="beats">Beat positions (1.1 to 4.4)</option><option value="hex">Hex steps (00 to 0F)</option>
+          </select></div>
+          <div class="field two" id="labelCornerRow"><label>Corner</label><div class="seg" role="group" id="labelCornerSeg"><button data-lc="tl" title="Top left">↖</button><button data-lc="tr" title="Top right">↗</button><button data-lc="bl" title="Bottom left">↙</button><button data-lc="br" title="Bottom right">↘</button></div></div>
+          <div class="field" id="labelSizeRow"><label for="labelSize">Corner size</label><input type="range" id="labelSize" min="30" max="80" step="5"><output id="o-labelSize"></output></div>
+          <p class="note" style="margin:0" id="labelNote">Note names follow the chromatic keyboard: the bottom row is C to C, and 2, 3, 5, 6 and 7 are the sharps, so 1, 4 and 8 have no note.</p>
+        </div>
+        <div class="group" id="platePresetGroup">
+          <h3>Whole plate presets</h3>
+          <p class="note" style="margin:0">Colours every key on the plate: trig keys, transport, page keys, arrows and the rest, each group in its own role.</p>
+          <div class="presets" id="platePresetList"></div>
+          <div class="row"><button class="btn small" id="plateClear">Clear all colours</button><span class="note">Puts every key back on the plate design.</span></div>
         </div>
       </div>
 
@@ -293,7 +310,12 @@ input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
             <select id="p-type">
               <option value="gradient">Gradient</option><option value="stripes">Stripes</option><option value="dots">Dots</option>
               <option value="grid">Grid</option><option value="checker">Checker</option><option value="pixels">Pixel noise</option><option value="solid">Solid colour</option>
+              <optgroup label="Textures (look only)">
+                <option value="carbon">Carbon fibre</option><option value="brushed">Brushed metal</option><option value="wood">Wood grain</option>
+                <option value="halftone">Halftone</option><option value="hexmesh">Hex mesh</option><option value="terrazzo">Terrazzo</option><option value="topo">Topographic lines</option>
+              </optgroup>
             </select></div>
+          <p class="note" style="margin:0" id="textureNote" hidden>Textures are printed images only. They change how the caps look, not how they feel: the surface finish stays the same.</p>
           <div class="field two"><label>Colours</label><div class="row"><input type="color" id="p-a"><input type="color" id="p-b"><button class="btn small" id="p-swap">Swap</button></div></div>
           <div class="field"><label for="p-scale">Scale</label><input type="range" id="p-scale" min="1" max="30" step="0.5"><output id="o-pscale"></output></div>
           <div class="field"><label for="p-angle">Angle</label><input type="range" id="p-angle" min="0" max="180" step="5"><output id="o-pangle"></output></div>
@@ -529,6 +551,7 @@ function freshState() {
   return {
     v: 2, device: "dt1", keysBy: {}, custom: [{ id: "Cap 1", kind: "Sequencer" }], customN: 1, layout: "dt-keys", view: "design", glow: "#ff9e3d", outlines: true, bleedArt: true, guides: true, grid: false, tab: "key",
     trigOutline: { keys: "none", w: 0.4, inset: 0.6 },
+    trigLabels: { mode: "number", set: "drums", corner: "tr", size: 50 },
     font: { family: "Inter", weight: 700, upper: false, scale: 100, ls: 0.02, lh: 1.1, stroke: 0 },
     art: { source: "pattern", mode: "span", zoom: 100, ox: 0, oy: 0, bg: "#14161b",
            pattern: { type: "gradient", a: "#1c2a4f", b: "#7b2d5b", scale: 6, angle: 25 } },
@@ -638,6 +661,74 @@ function drawPattern(ctx, w, h, s, p) {
   } else if (p.type === "checker") {
     let row = 0;
     for (let y = -D; y < D; y += sc, row++) { let col = row % 2; for (let x = -D; x < D; x += sc, col++) if (col % 2) ctx.fillRect(x, y, sc, sc); }
+  } else if (p.type === "carbon") {
+    // 2x2 twill weave: tows alternate direction, each shaded like a rounded fibre bundle
+    const n = Math.max(4, Math.round(sc)), tile = mk(2 * n, 2 * n), tx = tile.getContext("2d");
+    tx.fillStyle = p.a; tx.fillRect(0, 0, 2 * n, 2 * n);
+    const tow = (x, y, horiz) => { const g = horiz ? tx.createLinearGradient(0, y, 0, y + n) : tx.createLinearGradient(x, 0, x + n, 0);
+      g.addColorStop(0, p.a); g.addColorStop(.5, p.b); g.addColorStop(1, p.a); tx.fillStyle = g; tx.fillRect(x + .5, y + .5, n - 1, n - 1); };
+    tow(0, 0, true); tow(n, 0, false); tow(0, n, false); tow(n, n, true);
+    ctx.fillStyle = ctx.createPattern(tile, "repeat"); ctx.fillRect(-D, -D, 2 * D, 2 * D);
+  } else if (p.type === "brushed") {
+    // fine streaks of the second colour at random strengths
+    const r = rng(77), step = Math.max(1, s * 0.05);
+    for (let y = -D; y < D; y += step) { ctx.globalAlpha = r() * r() * 0.55; ctx.fillRect(-D, y, 2 * D, step * (0.5 + r())); }
+    ctx.globalAlpha = 1;
+  } else if (p.type === "wood") {
+    // growth rings: wavy lines whose spacing and wobble vary along the board
+    const r = rng(31), lw = Math.max(1, sc * 0.09);
+    ctx.lineWidth = lw;
+    for (let y = -D, k = 0; y < D; k++) {
+      const amp = sc * (0.25 + r() * 0.5), ph = r() * 6.28, f = 1 / (sc * (6 + r() * 6));
+      ctx.globalAlpha = 0.35 + r() * 0.5; ctx.beginPath();
+      for (let x = -D; x <= D; x += Math.max(2, sc / 3)) { const yy = y + Math.sin(x * f + ph) * amp + Math.sin(x * f * 3.7 + ph * 2) * amp * 0.25; x === -D ? ctx.moveTo(x, yy) : ctx.lineTo(x, yy); }
+      ctx.stroke(); y += sc * (0.35 + r() * 0.6);
+    }
+    ctx.globalAlpha = 1;
+  } else if (p.type === "halftone") {
+    // dots that grow from nothing to touching across the area
+    for (let y = -D; y < D; y += sc) for (let x = -D; x < D; x += sc) {
+      const t = (x + D) / (2 * D), rad = sc * 0.55 * t; if (rad < 0.4) continue;
+      ctx.beginPath(); ctx.arc(x + ((Math.round((y + D) / sc) % 2) ? sc / 2 : 0), y, rad, 0, 7); ctx.fill();
+    }
+  } else if (p.type === "hexmesh") {
+    const R = sc / 2, hgt = Math.sqrt(3) * R, w2 = 3 * R, tile = mk(Math.round(w2), Math.round(hgt)), tx = tile.getContext("2d");
+    tx.strokeStyle = p.b; tx.lineWidth = Math.max(1, sc * 0.08);
+    const hex = (cx, cy) => { tx.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 3 * i; tx.lineTo(cx + R * Math.cos(a), cy + R * Math.sin(a)); } tx.closePath(); tx.stroke(); };
+    for (const [cx, cy] of [[0, 0], [w2, 0], [0, hgt], [w2, hgt], [1.5 * R, hgt / 2]]) hex(cx, cy);
+    ctx.fillStyle = ctx.createPattern(tile, "repeat"); ctx.fillRect(-D, -D, 2 * D, 2 * D);
+  } else if (p.type === "terrazzo") {
+    // scattered stone chips in the second colour and two tints of it
+    const r = rng(9), tints = [p.b, mix(p.b, p.a, 0.4), mix(p.b, "#ffffff", 0.35)], area = (2 * D) * (2 * D), count = Math.min(60000, Math.round(area / (sc * sc) * 1.6));
+    for (let i = 0; i < count; i++) {
+      const x = -D + r() * 2 * D, y = -D + r() * 2 * D, rad = sc * (0.08 + r() * r() * 0.45), sides = 4 + Math.floor(r() * 4), rot = r() * 6.28;
+      ctx.fillStyle = tints[Math.floor(r() * 3)]; ctx.beginPath();
+      for (let j = 0; j < sides; j++) { const a = rot + j / sides * 6.28, rr2 = rad * (0.6 + r() * 0.5); ctx.lineTo(x + Math.cos(a) * rr2, y + Math.sin(a) * rr2); }
+      ctx.fill();
+    }
+  } else if (p.type === "topo") {
+    // contour lines of a smooth landscape (a few hills and valleys), traced with marching squares
+    const r = rng(5), hills = Array.from({ length: 7 }, () => [(r() * 2 - 1) * D * .8, (r() * 2 - 1) * D * .8, (r() * 2 - 1), D * (.15 + r() * .25)]);
+    const h = (x, y) => { let v = .12 * Math.sin(x / (sc * 7)) * Math.cos(y / (sc * 9)); for (const [px, py, a, sg] of hills) v += a * Math.exp(-((x - px) ** 2 + (y - py) ** 2) / (2 * sg * sg)); return v; };
+    const cell = Math.max(2, sc / 3), n = Math.ceil(2 * D / cell) + 1, g = new Float32Array(n * n);
+    let lo = Infinity, hi = -Infinity;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const v = h(-D + i * cell, -D + j * cell); g[j * n + i] = v; if (v < lo) lo = v; if (v > hi) hi = v; }
+    const levels = Math.max(8, Math.round(2 * D / sc)), stepL = (hi - lo) / levels;
+    ctx.lineWidth = Math.max(1, sc * 0.06); ctx.lineCap = "round";
+    for (let L = 1; L < levels; L++) {
+      const lv = lo + L * stepL; ctx.globalAlpha = L % 5 === 0 ? .95 : .5; ctx.beginPath();
+      for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+        const a = g[j * n + i], b = g[j * n + i + 1], c = g[(j + 1) * n + i + 1], d = g[(j + 1) * n + i];
+        const pts = [], x = -D + i * cell, y = -D + j * cell;
+        if ((a < lv) !== (b < lv)) pts.push([x + cell * (lv - a) / (b - a), y]);
+        if ((b < lv) !== (c < lv)) pts.push([x + cell, y + cell * (lv - b) / (c - b)]);
+        if ((d < lv) !== (c < lv)) pts.push([x + cell * (lv - d) / (c - d), y + cell]);
+        if ((a < lv) !== (d < lv)) pts.push([x, y + cell * (lv - a) / (d - a)]);
+        for (let q = 0; q + 1 < pts.length; q += 2) { ctx.moveTo(pts[q][0], pts[q][1]); ctx.lineTo(pts[q + 1][0], pts[q + 1][1]); }
+      }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
   } else if (p.type === "pixels") {
     const n = Math.ceil(2 * D / sc), r = rng(1234), small = mk(n, n), sx = small.getContext("2d");
     sx.fillStyle = p.b;
@@ -790,11 +881,29 @@ function renderKeyBg(k, s, bleed, region) {
   } else drawSource(ctx, K.art === "inherit" ? state.art.source : K.art, W, H, s);
   return c;
 }
+// Trig key label sets, steps 1-16
+const LABEL_SETS = {
+  drums: ["BD", "SD", "RS", "CP", "LT", "MT", "HT", "CH", "OH", "CY", "RD", "CB", "SH", "TB", "PC", "FX"],
+  notes: ["", "C#", "D#", "", "F#", "G#", "A#", "", "C", "D", "E", "F", "G", "A", "B", "C"],
+  beats: Array.from({ length: 16 }, (_, i) => `${(i >> 2) + 1}.${i % 4 + 1}`),
+  hex: Array.from({ length: 16 }, (_, i) => i.toString(16).toUpperCase().padStart(2, "0")),
+};
+// Applies the label setting to a trig key's layers. Returns [layers, extra layers drawn on top (not editable)].
+function withTrigLabels(k, items) {
+  const L = state.trigLabels, m = /^Trig (\d+)$/.exec(k.id);
+  if (!L || !m || L.mode === "number" || DEV().custom) return [items, []];
+  const n = m[1], label = (LABEL_SETS[L.set] || LABEL_SETS.drums)[n - 1];
+  if (L.mode === "replace") return [items.map(it => it.type === "text" && it.text.trim() === n ? Object.assign({}, it, { text: label }) : it), []];
+  if (!label) return [items, []];
+  const [, , , tw, th] = CAPS[k.kind], mm = textMm(k.kind, L.size), w = textWidthMm(label, mm), pad = 1.1 + (state.trigOutline.keys !== "none" ? state.trigOutline.inset + state.trigOutline.w : 0);
+  const x = (tw / 2 - pad - w / 2) * (L.corner[1] === "l" ? -1 : 1), y = (th / 2 - pad - mm * 0.4) * (L.corner[0] === "t" ? 1 : -1);
+  return [items, [{ type: "text", text: label, size: L.size, weight: 0, x: +x.toFixed(2), y: +y.toFixed(2), rot: 0 }]];
+}
 // Text and icons with ctx's origin at the cap centre: knocked out (transparent) or inked
 function paintContent(ctx, k, s, knock, bounds) {
-  const items = itemsOf(k.id), O = state.trigOutline, m = /^Trig (\d+)$/.exec(k.id);
+  const [items, extra] = withTrigLabels(k, itemsOf(k.id)), O = state.trigOutline, m = /^Trig (\d+)$/.exec(k.id);
   const outline = O && m && (O.keys === "all" || (O.keys === "beat" && m[1] % 4 === 1));
-  if (!items.length && !outline) return;
+  if (!items.length && !extra.length && !outline) return;
   ctx.save();
   const kInk = ks(k.id).ink; // a key's own text colour always prints, even when text is otherwise left unprinted
   if (kInk) knock = false;
@@ -807,6 +916,7 @@ function paintContent(ctx, k, s, knock, bounds) {
   }
   ctx.rotate((ks(k.id).rot + (k.turn || 0)) * Math.PI / 180);
   drawItems(ctx, k.cap || k.kind, items, s, ink, bounds);
+  if (extra.length) drawItems(ctx, k.cap || k.kind, extra, s, ink);
   ctx.restore();
 }
 // One cap as a canvas (preview): design + content
@@ -1222,6 +1332,81 @@ for (const P of PRESETS) {
   b.append(name, strip, note); b.onclick = () => applyPreset(P); $("presetList").append(b);
 }
 $("presetClear").onclick = () => applyPreset(null);
+
+// Whole plate presets: every key gets a colour from its role on the device
+const ROLE = { Record: "rec", Copy: "rec", Play: "play", Clear: "play", Stop: "stop", Paste: "stop",
+  TRIG: "page", SRC: "page", SYN: "page", SYN1: "page", SYN2: "page", FLTR: "page", AMP: "page", LFO: "page", FX: "page", MOD: "page",
+  Up: "nav", Down: "nav", Left: "nav", Right: "nav", YES: "yes", NO: "no",
+  FUNC: "main", TRK: "main", PTN: "main", BANK: "main", SONG: "main", PAGE: "main", MIDI: "main" };
+const roleOf = k => /^Trig \d+$/.test(k.id) ? "trig" : ROLE[k.id] || "extra";
+const VINTAGE = ["#d2322d", "#ef7d22", "#f3c623", "#efe8d8"];
+// f(role, trig step 0-15, x position 0-1) -> [cap colour, text colour]; text colour may be left out
+const PLATE_PRESETS = [
+  { id: "vintage-studio", name: "Vintage studio", note: "Step keys in red, orange, yellow and cream; charcoal function keys and cream page keys.",
+    f: (r, i) => r === "trig" ? [VINTAGE[i >> 2], "#1b1b1b"] : r === "rec" ? ["#d2322d"] : r === "play" ? ["#ef7d22"] : r === "stop" ? ["#efe8d8"] : r === "page" ? ["#e9e2cf"] : r === "nav" || r === "yes" || r === "no" ? ["#b9b4a6"] : ["#3b3a37", "#efe8d8"] },
+  { id: "stealth", name: "Stealth", note: "All black with dim grey labels; the beat keys a little brighter.",
+    f: (r, i) => ["#131313", r === "trig" && i % 4 === 0 ? "#c4c4c4" : "#6c6c6c"] },
+  { id: "arctic", name: "Arctic", note: "Clean white caps; red record, green play, grey stop.",
+    f: r => r === "rec" ? ["#e0393e", "#ffffff"] : r === "play" ? ["#2fbf62", "#0d1f14"] : r === "stop" ? ["#c9cbcd"] : r === "yes" ? ["#dff5e7"] : r === "no" ? ["#fbe1e1"] : ["#f1f1ee", "#151515"] },
+  { id: "gp", name: "GroovePrints", note: "Black caps, white labels and the GroovePrints green on play, YES and the beat keys.",
+    f: (r, i) => (r === "trig" && i % 4 === 0) || r === "play" || r === "yes" ? ["#00dc5a", "#04140a"] : r === "rec" ? ["#f2f2f2", "#111111"] : ["#0e0e0e", "#f2f2f2"] },
+  { id: "synthwave-plate", name: "Synthwave", note: "A neon pink to cyan fade across the whole plate, left to right.",
+    f: (r, i, x) => [mix("#ff2fa8", "#22d3f5", x), "#14061f"] },
+  { id: "homecomputer", name: "Home computer", note: "Beige 80s computer keys with brown function keys and a red record key.",
+    f: (r, i) => r === "trig" ? (i % 4 === 0 ? ["#b9ad92", "#2a2620"] : ["#ddd4bd", "#2a2620"]) : r === "rec" ? ["#c8442f", "#f6efe0"] : r === "play" ? ["#5d8a55", "#f6efe0"] : r === "page" ? ["#ddd4bd", "#2a2620"] : ["#7e7563", "#f6efe0"] },
+  { id: "arcade", name: "Neon arcade", note: "Black caps with neon labels: a colour per row of four, cyan pages, yellow arrows.",
+    f: (r, i) => ["#0c0c11", r === "trig" ? ["#ff3fa4", "#2fe0ff", "#ffe23f", "#3fff8a"][i >> 2] : r === "page" ? "#2fe0ff" : r === "nav" || r === "yes" || r === "no" ? "#ffe23f" : r === "rec" ? "#ff3fa4" : r === "play" ? "#3fff8a" : "#f4f4f4"] },
+  { id: "sunset", name: "Sunset", note: "Warm orange through pink to violet across the plate.",
+    f: (r, i, x) => [x < .5 ? mix("#ff8a3d", "#ff3d7f", x * 2) : mix("#ff3d7f", "#6a3cd8", x * 2 - 1), "#ffffff"] },
+  { id: "matcha", name: "Matcha", note: "Cream caps with sage green function keys and a darker green beat.",
+    f: (r, i) => r === "trig" ? (i % 4 === 0 ? ["#6f8f64", "#f5f0e1"] : ["#f3ecd9", "#2d3a2a"]) : r === "page" ? ["#f3ecd9", "#2d3a2a"] : r === "rec" ? ["#c9573c", "#f5f0e1"] : ["#a8c3a0", "#1f2a1d"] },
+  { id: "camo", name: "Field olive", note: "Military olive and khaki with an orange record key, like field gear.",
+    f: (r, i) => r === "rec" ? ["#e0742b", "#1b1b1b"] : r === "trig" ? (i % 4 === 0 ? ["#c2b280", "#1f2116"] : ["#5b6142", "#e9e4cf"]) : r === "page" ? ["#c2b280", "#1f2116"] : ["#3c4030", "#e9e4cf"] },
+];
+function applyPlatePreset(P) {
+  const plate = plateFor(state.layout), seen = new Set();
+  for (const k of plate.keys) {
+    if (seen.has(k.id)) continue; seen.add(k.id);
+    const K = state.keys[k.id] = state.keys[k.id] || {};
+    if (!P) { delete K.art; delete K.color; delete K.ink; continue; }
+    const m = /^Trig (\d+)$/.exec(k.id), [c, ink] = P.f(roleOf(k), m ? m[1] - 1 : 0, Math.max(0, Math.min(1, k.x / plate.W)));
+    K.art = "solid"; K.color = c; K.ink = ink || inkFor(c);
+  }
+  syncUI(); commit();
+  toast(P ? `${P.name} applied to the whole plate` : "Every key back on the plate design");
+}
+// Small picture of the plate for each card, from the current device's layout
+function plateThumb(P) {
+  // cropped to the keys, drawn at 2x for sharpness
+  const plate = plateFor(state.layout), ext = plate.keys.map(k => { const [, , , tw, th] = CAPS[k.kind]; return [k.x - tw / 2, k.x + tw / 2, k.y - th / 2, k.y + th / 2]; });
+  const x0 = Math.min(...ext.map(e => e[0])) - 3, x1 = Math.max(...ext.map(e => e[1])) + 3, y0 = Math.min(...ext.map(e => e[2])) - 3, y1 = Math.max(...ext.map(e => e[3])) + 3;
+  const W = 400, s = W / (x1 - x0), c = mk(W, Math.round((y1 - y0) * s)), ctx = c.getContext("2d");
+  ctx.fillStyle = "#1c1c1c"; rr(ctx, 0, 0, c.width, c.height, 10); ctx.fill();
+  for (const k of plate.keys) {
+    const [, , , tw, th, tr] = CAPS[k.kind], m = /^Trig (\d+)$/.exec(k.id), [col, ink] = P.f(roleOf(k), m ? m[1] - 1 : 0, k.x / plate.W);
+    const X = (k.x - x0) * s, Y = (y1 - k.y) * s;
+    ctx.fillStyle = col; rr(ctx, X - tw / 2 * s, Y - th / 2 * s, tw * s, th * s, tr * s); ctx.fill();
+    ctx.fillStyle = ink || inkFor(col); ctx.fillRect(X - Math.min(tw, th) * .2 * s, Y - 1.5, Math.min(tw, th) * .4 * s, 3);
+  }
+  return c;
+}
+function buildPlatePresets() {
+  const list = $("platePresetList"); list.textContent = "";
+  if (DEV().custom) return;
+  for (const P of PLATE_PRESETS) {
+    const b = document.createElement("button"); b.className = "preset"; b.dataset.platePreset = P.id;
+    const name = document.createElement("b"); name.textContent = P.name;
+    const img = plateThumb(P); img.className = "plate-mini";
+    const note = document.createElement("small"); note.textContent = P.note;
+    b.append(name, img, note); b.onclick = () => applyPlatePreset(P); list.append(b);
+  }
+}
+var thumbDev = null;
+$("plateClear").onclick = () => applyPlatePreset(null);
+segBind("labelModeSeg", "lm", v => { state.trigLabels.mode = v; syncUI(); commit(); });
+segBind("labelCornerSeg", "lc", v => { state.trigLabels.corner = v; syncUI(); commit(); });
+$("labelSet").onchange = e => { state.trigLabels.set = e.target.value; syncUI(); commit(); };
+syncers.push(bindRange("labelSize", "o-labelSize", () => state.trigLabels.size, v => state.trigLabels.size = v, v => v + "%"));
 segBind("outlineSeg", "ol", v => { state.trigOutline.keys = v; commit(); });
 $("t-upper").onchange = e => { state.font.upper = e.target.checked; commit(); };
 $("o-knock").onchange = e => { state.out.knock = e.target.checked; commit(); };
@@ -1356,6 +1541,7 @@ function syncUI() {
   fillSelect($("a-source"), [["pattern", "Pattern"], ...assets.images.map(i => [i.id, "Image: " + i.name])], state.art.source);
   pressed("#modeSeg", "mode", state.art.mode);
   $("p-type").value = state.art.pattern.type;
+  $("textureNote").hidden = !["carbon", "brushed", "wood", "halftone", "hexmesh", "terrazzo", "topo"].includes(state.art.pattern.type);
   $("patternGroup").hidden = state.art.source !== "pattern";
   buildThumbs();
 
@@ -1363,6 +1549,10 @@ function syncUI() {
   fillSelect($("t-font"), [...FONTS.map(f => [f, f]), ...assets.fonts.map(f => [f.id, f.name + " (uploaded)"])], state.font.family);
   pressed("#weightSeg", "w", state.font.weight);
   pressed("#outlineSeg", "ol", state.trigOutline.keys);
+  { const L = state.trigLabels; pressed("#labelModeSeg", "lm", L.mode); pressed("#labelCornerSeg", "lc", L.corner); $("labelSet").value = L.set;
+    $("labelSetRow").hidden = L.mode === "number"; $("labelCornerRow").hidden = $("labelSizeRow").hidden = L.mode !== "corner"; $("labelNote").hidden = L.mode === "number" || L.set !== "notes";
+    $("labelGroup").hidden = $("platePresetGroup").hidden = !!DEV().custom;
+    if (typeof buildPlatePresets === "function" && thumbDev !== state.device) { thumbDev = state.device; buildPlatePresets(); } }
   $("t-upper").checked = state.font.upper;
 
   // export
@@ -1523,7 +1713,7 @@ function saveLocal() {
 }
 async function loadProject(data) {
   state = Object.assign(freshState(), data.state || {});
-  state.font = Object.assign(freshState().font, state.font); state.trigOutline = Object.assign(freshState().trigOutline, state.trigOutline); state.art = Object.assign(freshState().art, state.art);
+  state.font = Object.assign(freshState().font, state.font); state.trigOutline = Object.assign(freshState().trigOutline, state.trigOutline); state.trigLabels = Object.assign(freshState().trigLabels, state.trigLabels); state.art = Object.assign(freshState().art, state.art);
   state.art.pattern = Object.assign(freshState().art.pattern, state.art.pattern); state.out = Object.assign(freshState().out, state.out);
   // Bleed, resolution and outline controls are hidden for now, so saved projects use the defaults
   Object.assign(state.out, { bleed: 1.6, dpi: 600, lines: false });
